@@ -37,7 +37,7 @@ Para el caso 13: las referencias difieren en la posición del cursor (`len` en P
 | 14 | Olvidar el celular en el TV | La app pide volver a emparejar | implementada; error real del TV comprobado desde el PC |
 | 15 | El TV cambia de IP | La app lo sigue por mDNS | implementada, sin probar |
 
-| 16 | Reproducción | Cada botón actúa | probada (2026-12-24), sin detalle por botón ni por app |
+| 16 | Botón 2× (avance rápido) | Reproduce a 2× | el usuario lo vio en un video por USB (2026-12-24); depende de la app |
 | 20 | Power, entrada, canales | Cada botón actúa | implementada, sin probar |
 | 17 | Mantener flechas, volumen y canales | Repite y se detiene al soltar | probada en el celular (2026-12-24), según el usuario |
 | 18 | Mantener OK | Menú contextual | probada en el celular (2026-12-24), según el usuario |

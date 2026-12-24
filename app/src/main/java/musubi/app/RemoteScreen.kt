@@ -15,19 +15,13 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Input
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -101,14 +95,8 @@ fun RemoteScreen(link: LinkState, send: (RemoteKeyCode, RemoteDirection) -> Unit
             Key(RemoteKeyCode.KEYCODE_CHANNEL_DOWN, "Canal anterior", hold = Hold.REPEAT)
             Key(RemoteKeyCode.KEYCODE_CHANNEL_UP, "Canal siguiente", hold = Hold.REPEAT)
         }
-        Spread {
-            Key(RemoteKeyCode.KEYCODE_MEDIA_PREVIOUS, "Anterior", Icons.Filled.SkipPrevious, size = 56.dp)
-            Key(RemoteKeyCode.KEYCODE_MEDIA_REWIND, "Retroceder", Icons.Filled.FastRewind, size = 56.dp)
-            Key(RemoteKeyCode.KEYCODE_MEDIA_PLAY_PAUSE, "Reproducir o pausar", Icons.Filled.PlayArrow, size = 56.dp)
-            Key(RemoteKeyCode.KEYCODE_MEDIA_STOP, "Detener", Icons.Filled.Stop, size = 56.dp)
-            Key(RemoteKeyCode.KEYCODE_MEDIA_FAST_FORWARD, "Adelantar", Icons.Filled.FastForward, size = 56.dp)
-            Key(RemoteKeyCode.KEYCODE_MEDIA_NEXT, "Siguiente", Icons.Filled.SkipNext, size = 56.dp)
-        }
+        // OK already pauses and resumes; arrows seek. On this TV fast-forward plays at 2x.
+        Key(RemoteKeyCode.KEYCODE_MEDIA_FAST_FORWARD, "Velocidad 2×")
     }
 }
 
@@ -167,11 +155,12 @@ private fun RemoteButton(
         if (icon != null) {
             Icon(icon, description, Modifier.size(28.dp))
         } else {
-            // Channel buttons have no icon of their own.
+            // Channel and speed buttons are labelled with text.
             Text(
                 when (description) {
                     "Canal anterior" -> "CH−"
                     "Canal siguiente" -> "CH+"
+                    "Velocidad 2×" -> "2×"
                     else -> description
                 },
             )

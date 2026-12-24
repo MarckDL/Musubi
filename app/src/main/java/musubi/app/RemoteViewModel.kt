@@ -23,6 +23,7 @@ import musubi.protocol.RemoteController
 import musubi.protocol.Pairing
 import musubi.protocol.REMOTE_PORT
 import musubi.protocol.connectTls
+import remote.Remotemessage.RemoteDirection
 import remote.Remotemessage.RemoteKeyCode
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
@@ -123,7 +124,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
 
     fun disconnect() = controller.stop()
 
-    fun send(key: RemoteKeyCode) = controller.sendKey(key)
+    fun send(key: RemoteKeyCode, direction: RemoteDirection) = controller.sendKey(key, direction)
 
     fun pair() {
         cancel()

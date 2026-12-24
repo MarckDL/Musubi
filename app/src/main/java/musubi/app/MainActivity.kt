@@ -11,14 +11,21 @@ import androidx.activity.viewModels
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SettingsRemote
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -35,14 +42,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import musubi.protocol.Failure
 import musubi.protocol.LinkState
-import remote.Remotemessage.RemoteKeyCode
+
+private enum class Tab(val title: String, val icon: ImageVector) {
+    CONTROL("Control", Icons.Filled.SettingsRemote),
+    APPS("Apps", Icons.Filled.Apps),
+    TOUCHPAD("Touchpad", Icons.Filled.TouchApp),
+    SETTINGS("Ajustes", Icons.Filled.Settings),
+}
 
 class MainActivity : ComponentActivity() {
     private val vm: RemoteViewModel by viewModels()
@@ -61,7 +73,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
+            // Graphite background with lighter surfaces for the controls.
+            val graphite = darkColorScheme(
+                background = Color(0xFF15171A),
+                surface = Color(0xFF15171A),
+                surfaceContainer = Color(0xFF1E2126),
+                secondaryContainer = Color(0xFF2C3038),
+                primary = Color(0xFF9FC9FF),
+                onPrimary = Color(0xFF00315C),
+                onSecondaryContainer = Color(0xFFE3E6EC),
+            )
+            MaterialTheme(colorScheme = graphite) {
                 Surface(Modifier.fillMaxSize()) { Screen() }
             }
         }
@@ -78,32 +100,73 @@ class MainActivity : ComponentActivity() {
         // onStart already ran when the permission is granted from the dialog.
         LaunchedEffect(allowed) { if (allowed) vm.resume() }
 
-        Column(
-            Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text("Musubi", style = MaterialTheme.typography.headlineMedium)
-            if (!allowed) {
-                Text("Musubi necesita acceso a la red local para encontrar y controlar tu televisor.")
-                Button({ ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }) { Text("Permitir") }
-                return@Column
-            }
-            vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            when {
-                vm.step == Step.CONNECTING -> {
-                    Text("Conectando…")
-                    TextButton({ vm.cancel() }) { Text("Cancelar") }
+        var tab by rememberSaveable { mutableStateOf(Tab.CONTROL) }
+        val showTabs = allowed && vm.paired && vm.step == Step.IDLE
+
+        Scaffold(
+            bottomBar = {
+                if (showTabs) NavigationBar {
+                    Tab.entries.forEach {
+                        NavigationBarItem(
+                            selected = tab == it,
+                            onClick = { tab = it },
+                            icon = { Icon(it.icon, contentDescription = null) },
+                            label = { Text(it.title) },
+                        )
+                    }
                 }
-                vm.step == Step.WAITING_CODE -> Code(vm)
-                vm.paired -> Remote(vm)
-                else -> Devices(vm)
+            },
+        ) { padding ->
+            Column(
+                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (!allowed) {
+                    Title()
+                    Text("Musubi necesita acceso a la red local para encontrar y controlar tu televisor.")
+                    Button({ ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }) { Text("Permitir") }
+                    return@Column
+                }
+                vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                when {
+                    vm.step == Step.CONNECTING -> {
+                        Title()
+                        Text("Conectando…")
+                        TextButton({ vm.cancel() }) { Text("Cancelar") }
+                    }
+                    vm.step == Step.WAITING_CODE -> Code(vm)
+                    vm.paired -> Paired(vm, tab)
+                    else -> Devices(vm)
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Title() = Text("Musubi", style = MaterialTheme.typography.headlineMedium)
+
+    @Composable
+    private fun Paired(vm: RemoteViewModel, tab: Tab) {
+        val link by vm.link.collectAsStateWithLifecycle()
+        // The connection state stays visible on every tab.
+        Text(status(link), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        if (link is LinkState.Waiting || link is LinkState.Failed || link == LinkState.Stopped) {
+            Button({ vm.reconnect() }) { Text("Reconectar ahora") }
+        }
+        when (tab) {
+            Tab.CONTROL -> RemoteScreen(link, vm::send)
+            Tab.APPS, Tab.TOUCHPAD -> Text("Llega en la siguiente fase.")
+            Tab.SETTINGS -> {
+                if (link != LinkState.Stopped) TextButton({ vm.disconnect() }) { Text("Desconectar") }
+                TextButton({ vm.forget() }) { Text("Olvidar televisor") }
             }
         }
     }
 
     @Composable
     private fun Devices(vm: RemoteViewModel) {
+        Title()
         Text(if (vm.found.isEmpty()) "Buscando televisores…" else "Televisores encontrados")
         vm.found.forEach { (name, ip) ->
             Button({ vm.host = ip; vm.pair() }) { Text(name) }
@@ -115,42 +178,11 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Code(vm: RemoteViewModel) {
         var code by rememberSaveable { mutableStateOf("") }
+        Title()
         Text("Escribe el código que muestra el televisor")
         OutlinedTextField(code, { code = it.uppercase().take(6) }, label = { Text("Código") }, singleLine = true)
         Button({ vm.submitCode(code) }, enabled = code.length == 6) { Text("Emparejar") }
         TextButton({ vm.cancel() }) { Text("Cancelar") }
-    }
-
-    @Composable
-    private fun Remote(vm: RemoteViewModel) {
-        val link by vm.link.collectAsStateWithLifecycle()
-        val connected = link is LinkState.Connected
-
-        @Composable
-        fun Key(label: String, key: RemoteKeyCode, description: String = label) = Button(
-            { vm.send(key) },
-            Modifier.widthIn(min = 88.dp).heightIn(min = 72.dp).semantics { contentDescription = description },
-            enabled = connected,
-        ) { Text(label) }
-
-        Text(status(link), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        Key("▲", RemoteKeyCode.KEYCODE_DPAD_UP, "Arriba")
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Key("◀", RemoteKeyCode.KEYCODE_DPAD_LEFT, "Izquierda")
-            Key("OK", RemoteKeyCode.KEYCODE_DPAD_CENTER)
-            Key("▶", RemoteKeyCode.KEYCODE_DPAD_RIGHT, "Derecha")
-        }
-        Key("▼", RemoteKeyCode.KEYCODE_DPAD_DOWN, "Abajo")
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Key("Atrás", RemoteKeyCode.KEYCODE_BACK)
-            Key("Inicio", RemoteKeyCode.KEYCODE_HOME)
-        }
-        if (connected) {
-            TextButton({ vm.disconnect() }) { Text("Desconectar") }
-        } else {
-            Button({ vm.reconnect() }) { Text("Reconectar ahora") }
-        }
-        TextButton({ vm.forget() }) { Text("Olvidar televisor") }
     }
 
     private fun status(link: LinkState) = when (link) {

@@ -1,5 +1,6 @@
 package musubi.protocol
 
+import remote.Remotemessage.RemoteAppLinkLaunchRequest
 import remote.Remotemessage.RemoteConfigure
 import remote.Remotemessage.RemoteDeviceInfo
 import remote.Remotemessage.RemoteDirection
@@ -19,6 +20,10 @@ private const val WANTED_FEATURES = 1 or 2 or 32 or 64 or 512
 class RemoteSession(private val input: InputStream, private val output: OutputStream) {
     /** Feature bits the TV declares; 0 until it sends its configuration. */
     var tvFeatures = 0
+        private set
+    var isOn = false
+        private set
+    var volume: Volume? = null
         private set
     private var activeFeatures = WANTED_FEATURES
 
@@ -42,6 +47,10 @@ class RemoteSession(private val input: InputStream, private val output: OutputSt
                 send { setRemoteSetActive(RemoteSetActive.newBuilder().setActive(activeFeatures)) }
             message.hasRemotePingRequest() ->
                 send { setRemotePingResponse(RemotePingResponse.newBuilder().setVal1(message.remotePingRequest.val1)) }
+            message.hasRemoteStart() -> isOn = message.remoteStart.started
+            message.hasRemoteSetVolumeLevel() -> message.remoteSetVolumeLevel.let {
+                volume = Volume(it.volumeLevel, it.volumeMax, it.volumeMuted)
+            }
             message.hasRemoteError() -> throw ProtocolException("El TV devolvió un error")
         }
         return message
@@ -51,8 +60,12 @@ class RemoteSession(private val input: InputStream, private val output: OutputSt
         while (!handleNext().hasRemoteStart()) Unit
     }
 
-    fun sendKey(key: RemoteKeyCode) = send {
-        setRemoteKeyInject(RemoteKeyInject.newBuilder().setKeyCode(key).setDirection(RemoteDirection.SHORT))
+    fun sendKey(key: RemoteKeyCode, direction: RemoteDirection = RemoteDirection.SHORT) = send {
+        setRemoteKeyInject(RemoteKeyInject.newBuilder().setKeyCode(key).setDirection(direction))
+    }
+
+    fun launchApp(link: String) = send {
+        setRemoteAppLinkLaunchRequest(RemoteAppLinkLaunchRequest.newBuilder().setAppLink(link))
     }
 
     @Synchronized

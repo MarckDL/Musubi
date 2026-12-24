@@ -32,9 +32,14 @@ fun connectTls(host: String, port: Int, keys: Array<KeyManager>, pinned: X509Cer
     }
     val context = SSLContext.getInstance("TLS").apply { init(keys, arrayOf(trust), null) }
     val plain = Socket().apply { connect(InetSocketAddress(host, port), 5_000) }
-    return (context.socketFactory.createSocket(plain, host, port, true) as SSLSocket).apply {
-        // The TV pings every 5 s; 16 s of silence means the link is gone.
-        soTimeout = 16_000
-        startHandshake()
+    return try {
+        (context.socketFactory.createSocket(plain, host, port, true) as SSLSocket).apply {
+            // The TV pings every 5 s; 16 s of silence means the link is gone.
+            soTimeout = 16_000
+            startHandshake()
+        }
+    } catch (e: Exception) {
+        plain.close()
+        throw e
     }
 }

@@ -8,7 +8,9 @@ kotlin { jvmToolchain(17) }
 
 dependencies {
     api("com.google.protobuf:protobuf-javalite:4.37.1")
+    api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     testImplementation(kotlin("test"))
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }
 
 protobuf {

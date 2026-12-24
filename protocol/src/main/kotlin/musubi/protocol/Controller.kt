@@ -1,0 +1,154 @@
+package musubi.protocol
+
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import remote.Remotemessage.RemoteDirection
+import remote.Remotemessage.RemoteKeyCode
+import java.io.Closeable
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.security.cert.CertificateException
+import javax.net.ssl.SSLException
+
+class Link(val input: InputStream, val output: OutputStream, private val socket: Closeable) : Closeable {
+    override fun close() = socket.close()
+}
+data class Volume(val level: Int, val max: Int, val muted: Boolean)
+enum class Failure { UNREACHABLE, CONNECTION_LOST, NOT_PAIRED, WRONG_TV, PROTOCOL }
+sealed interface LinkState {
+    data object Stopped : LinkState
+    data object Connecting : LinkState
+    data class Connected(val isOn: Boolean, val volume: Volume?) : LinkState
+    data class Waiting(val failure: Failure) : LinkState
+    data class Failed(val failure: Failure) : LinkState
+}
+fun classify(error: Throwable): Failure {
+    // Protobuf wraps socket errors, so certificate problems are looked for along the causes.
+    val causes = generateSequence(error) { it.cause }.toList()
+    if (causes.any { it is CertificateException }) return Failure.WRONG_TV
+    // The TV rejects a client certificate it does not remember with a certificate alert.
+    if (causes.any { it is SSLException && it.message.orEmpty().contains("certificate", ignoreCase = true) }) {
+        return Failure.NOT_PAIRED
+    }
+    // Only unwrapped: a timeout while reading means a lost connection, not an unreachable TV.
+    return when {
+        error is ConnectException || error is SocketTimeoutException || error is NoRouteToHostException ->
+            Failure.UNREACHABLE
+        error is ProtocolException -> Failure.PROTOCOL
+        else -> Failure.CONNECTION_LOST
+    }
+}
+
+private const val FIRST_RETRY_MS = 1_000L
+private const val MAX_RETRY_MS = 30_000L
+
+/**
+ * Keeps a control session alive: connects, publishes what the TV reports and retries with
+ * backoff. [open] is called for every attempt, so it can use a newly discovered address.
+ */
+class RemoteController(
+    private val scope: CoroutineScope,
+    private val open: () -> Link,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
+) {
+    private val _state = MutableStateFlow<LinkState>(LinkState.Stopped)
+    val state: StateFlow<LinkState> = _state.asStateFlow()
+
+    // One writer at a time keeps key presses in order.
+    private val writes = io.limitedParallelism(1)
+    private var job: Job? = null
+    @Volatile private var link: Link? = null
+    @Volatile private var session: RemoteSession? = null
+
+    @Synchronized
+    fun start() {
+        if (job?.isActive == true) return
+        job = scope.launch(io) { run() }
+    }
+
+    @Synchronized
+    fun stop() {
+        job?.cancel()
+        job = null
+        // Unblocks the pending read. Off the caller's thread: Android forbids network on the main one.
+        val old = link
+        scope.launch(io + NonCancellable) { runCatching { old?.close() } }
+        link = null
+        session = null
+        _state.value = LinkState.Stopped
+    }
+
+    fun sendKey(key: RemoteKeyCode, direction: RemoteDirection = RemoteDirection.SHORT) =
+        write { it.sendKey(key, direction) }
+
+    fun launchApp(link: String) = write { it.launchApp(link) }
+
+    private fun write(action: (RemoteSession) -> Unit) {
+        val current = session ?: return
+        val currentLink = link ?: return
+        scope.launch(writes) {
+            // A broken pipe: closing makes the read loop fail and reconnect.
+            runCatching { action(current) }.onFailure { runCatching { currentLink.close() } }
+        }
+    }
+
+    private suspend fun run() {
+        var retry = FIRST_RETRY_MS
+        while (true) {
+            publish(LinkState.Connecting)
+            val failure = try {
+                serve { retry = FIRST_RETRY_MS }
+            } catch (e: Exception) {
+                classify(e)
+            }
+            currentCoroutineContext().ensureActive()
+            if (failure == Failure.NOT_PAIRED || failure == Failure.WRONG_TV) {
+                publish(LinkState.Failed(failure))
+                return
+            }
+            publish(LinkState.Waiting(failure))
+            delay(retry)
+            retry = (retry * 2).coerceAtMost(MAX_RETRY_MS)
+        }
+    }
+
+    /** Runs one connection until it breaks. */
+    private suspend fun serve(onConnected: () -> Unit): Nothing {
+        val opened = open()
+        try {
+            link = opened
+            currentCoroutineContext().ensureActive()
+            val remote = RemoteSession(opened.input, opened.output)
+            remote.awaitStart()
+            session = remote
+            onConnected()
+            while (true) {
+                publish(LinkState.Connected(remote.isOn, remote.volume))
+                remote.handleNext()
+            }
+        } finally {
+            session = null
+            runCatching { opened.close() }
+        }
+    }
+
+    // A cancelled loop must not overwrite the state set by stop().
+    private suspend fun publish(state: LinkState) {
+        val context = currentCoroutineContext()
+        synchronized(this) { if (context.isActive) _state.value = state }
+    }
+}

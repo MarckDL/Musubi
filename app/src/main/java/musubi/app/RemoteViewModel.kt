@@ -12,12 +12,16 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import musubi.protocol.Link
+import musubi.protocol.LinkState
 import musubi.protocol.PAIRING_PORT
+import musubi.protocol.RemoteController
 import musubi.protocol.Pairing
 import musubi.protocol.REMOTE_PORT
-import musubi.protocol.RemoteSession
 import musubi.protocol.connectTls
 import remote.Remotemessage.RemoteKeyCode
 import java.security.cert.CertificateFactory
@@ -25,10 +29,11 @@ import java.security.cert.X509Certificate
 import java.security.interfaces.RSAPublicKey
 import javax.net.ssl.SSLSocket
 
-enum class State { DISCONNECTED, CONNECTING, WAITING_CODE, CONNECTED }
+/** Progress of the one-time pairing; the live connection is [RemoteViewModel.link]. */
+enum class Step { IDLE, CONNECTING, WAITING_CODE }
 
 class RemoteViewModel(app: Application) : AndroidViewModel(app) {
-    var state by mutableStateOf(State.DISCONNECTED)
+    var step by mutableStateOf(Step.IDLE)
         private set
     var error by mutableStateOf<String?>(null)
         private set
@@ -38,18 +43,40 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
 
     private val prefs = app.getSharedPreferences("tv", 0)
     var host by mutableStateOf(prefs.getString("host", "").orEmpty())
-    val paired get() = prefs.contains("cert")
+    var paired by mutableStateOf(prefs.contains("cert"))
+        private set
 
     private val identity by lazy { Identity() }
+    private val controller = RemoteController(viewModelScope, ::openLink)
+    val link = controller.state
+
     private var socket: SSLSocket? = null
-    private var session: RemoteSession? = null
     private var pairing: Pairing? = null
+    private var pairingJob: Job? = null
     private var tvCert: X509Certificate? = null
+
+    init {
+        viewModelScope.launch { link.collect { Log.i("Musubi", "Estado: $it") } }
+    }
 
     private val nsd = app.getSystemService(NsdManager::class.java)
     private var discovery: NsdManager.DiscoveryListener? = null
 
-    fun discover() {
+    /** Called when the app comes to the foreground. */
+    fun resume() {
+        discover()
+        if (paired) controller.start()
+    }
+
+    /** Called when the app leaves the foreground. */
+    fun pause() {
+        controller.stop()
+        discovery?.let { nsd.stopServiceDiscovery(it) }
+        discovery = null
+        found.clear()
+    }
+
+    private fun discover() {
         if (discovery != null) return
         val listener = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(type: String) = Unit
@@ -74,97 +101,107 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         object : NsdManager.ResolveListener {
             override fun onResolveFailed(info: NsdServiceInfo, code: Int) = Unit
             override fun onServiceResolved(info: NsdServiceInfo) {
-                info.host?.hostAddress?.let { found[info.serviceName] = it }
+                val ip = info.host?.hostAddress ?: return
+                found[info.serviceName] = ip
+                if (paired && ip == host && !prefs.contains("name")) {
+                    prefs.edit().putString("name", info.serviceName).apply()
+                }
+                // The paired TV got a new address: follow it and reconnect now.
+                if (info.serviceName == prefs.getString("name", null) && ip != host) {
+                    host = ip
+                    prefs.edit().putString("host", ip).apply()
+                    if (link.value != LinkState.Stopped) reconnect()
+                }
             }
         },
     )
 
-    fun connect() = io(State.CONNECTING) {
-        val saved = prefs.getString("cert", null)
-        if (saved == null) startPairing() else openSession(decode(saved))
+    fun reconnect() {
+        controller.stop()
+        controller.start()
     }
 
-    fun forget() {
-        close()
-        prefs.edit().clear().apply()
-        state = State.DISCONNECTED
+    fun disconnect() = controller.stop()
+
+    fun send(key: RemoteKeyCode) = controller.sendKey(key)
+
+    fun pair() {
+        cancel()
+        step = Step.CONNECTING
+        error = null
+        pairingJob = viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val s = connectTls(host, PAIRING_PORT, identity.keyManagers, null)
+                    socket = s
+                    val cert = s.session.peerCertificates[0] as X509Certificate
+                    tvCert = cert
+                    pairing = Pairing(s.inputStream, s.outputStream, identity.publicKey, cert.publicKey as RSAPublicKey)
+                        .also { it.start() }
+                    s.soTimeout = 0
+                }
+                step = Step.WAITING_CODE
+            } catch (e: Exception) {
+                // Cancelling closes the socket, which surfaces here; that is not an error.
+                ensureActive()
+                fail(e)
+                cancel()
+            }
+        }
     }
 
     fun submitCode(code: String) {
         val current = pairing ?: return
-        viewModelScope.launch {
+        error = null
+        pairingJob = viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { current.finish(code.trim()) }
                 val cert = tvCert!!
                 prefs.edit()
                     .putString("cert", Base64.encodeToString(cert.encoded, Base64.NO_WRAP))
                     .putString("host", host)
+                    .putString("name", found.entries.firstOrNull { it.value == host }?.key)
                     .apply()
-                close()
-                connect()
+                cancel()
+                paired = true
+                controller.start()
             } catch (e: Exception) {
-                // A mistyped code is rejected locally: the TV keeps showing it and it can be retried.
+                ensureActive()
                 fail(e)
-                if (e.message != "El código no es válido") cancel()
+                // A mistyped code is rejected locally: the TV keeps showing it and it can be retried.
+                if (e.message != "El código no es válido") abandonPairing()
             }
         }
     }
 
     fun cancel() {
-        close()
-        state = State.DISCONNECTED
+        pairingJob?.cancel()
+        abandonPairing()
     }
 
-    fun send(key: RemoteKeyCode) {
-        val current = session ?: return
-        viewModelScope.launch(Dispatchers.IO) {
-            // A failed write also breaks the read loop, which reports the disconnection.
-            runCatching { current.sendKey(key) }
-        }
+    private fun abandonPairing() {
+        val old = socket
+        // Closing a TLS socket writes to the network, which Android forbids on the main thread.
+        Thread { runCatching { old?.close() } }.start()
+        socket = null
+        pairing = null
+        step = Step.IDLE
     }
 
-    private suspend fun startPairing() {
-        val s = withContext(Dispatchers.IO) { connectTls(host, PAIRING_PORT, identity.keyManagers, null) }
-        socket = s
-        withContext(Dispatchers.IO) {
-            val cert = s.session.peerCertificates[0] as X509Certificate
-            tvCert = cert
-            pairing = Pairing(s.inputStream, s.outputStream, identity.publicKey, cert.publicKey as RSAPublicKey)
-                .also { it.start() }
-            s.soTimeout = 0
-        }
-        state = State.WAITING_CODE
-    }
-
-    private suspend fun openSession(cert: X509Certificate) {
-        val s = withContext(Dispatchers.IO) { connectTls(host, REMOTE_PORT, identity.keyManagers, cert) }
-        socket = s
-        val opened = RemoteSession(s.inputStream, s.outputStream)
-        withContext(Dispatchers.IO) { opened.awaitStart() }
-        session = opened
-        prefs.edit().putString("host", host).apply()
-        Log.i("Musubi", "Conectado, funciones del TV: ${opened.tvFeatures}")
-        state = State.CONNECTED
-        // Keeps answering the TV's pings until the link drops.
-        withContext(Dispatchers.IO) { while (true) opened.handleNext() }
-    }
-
-    private fun io(starting: State, block: suspend () -> Unit) {
-        close()
-        state = starting
+    fun forget() {
+        controller.stop()
+        cancel()
+        prefs.edit().clear().apply()
+        paired = false
         error = null
-        viewModelScope.launch {
-            try {
-                block()
-            } catch (e: Exception) {
-                val current = socket
-                // close() on purpose also ends the read loop; that is not an error.
-                if (current == null || !current.isClosed) {
-                    fail(e)
-                    cancel()
-                }
-            }
-        }
+    }
+
+    private fun openLink(): Link {
+        val saved = prefs.getString("cert", null) ?: error("No hay televisor emparejado")
+        val cert = CertificateFactory.getInstance("X.509")
+            .generateCertificate(Base64.decode(saved, Base64.NO_WRAP).inputStream()) as X509Certificate
+        val s = connectTls(host, REMOTE_PORT, identity.keyManagers, cert)
+        return Link(s.inputStream, s.outputStream, s)
     }
 
     private fun fail(e: Exception) {
@@ -172,18 +209,8 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         error = e.message ?: e.javaClass.simpleName
     }
 
-    private fun decode(base64: String) = CertificateFactory.getInstance("X.509")
-        .generateCertificate(Base64.decode(base64, Base64.NO_WRAP).inputStream()) as X509Certificate
-
-    private fun close() {
-        runCatching { socket?.close() }
-        socket = null
-        session = null
-        pairing = null
-    }
-
     override fun onCleared() {
-        close()
-        discovery?.let { nsd.stopServiceDiscovery(it) }
+        cancel()
+        pause()
     }
 }

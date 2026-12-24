@@ -7,6 +7,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,18 +34,35 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import musubi.protocol.Failure
+import musubi.protocol.LinkState
 import remote.Remotemessage.RemoteKeyCode
 
 class MainActivity : ComponentActivity() {
+    private val vm: RemoteViewModel by viewModels()
+
+    override fun onStart() {
+        super.onStart()
+        if (!needsNetworkPermission()) vm.resume()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // A rotation keeps the connection.
+        if (!isChangingConfigurations) vm.pause()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
-                Surface(Modifier.fillMaxSize()) { Screen(viewModel()) }
+                Surface(Modifier.fillMaxSize()) { Screen() }
             }
         }
     }
@@ -53,15 +71,12 @@ class MainActivity : ComponentActivity() {
         checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
 
     @Composable
-    private fun Screen(vm: RemoteViewModel) {
+    private fun Screen() {
         var allowed by rememberSaveable { mutableStateOf(!needsNetworkPermission()) }
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
 
-        LaunchedEffect(allowed) {
-            if (!allowed) return@LaunchedEffect
-            vm.discover()
-            if (vm.paired && vm.state == State.DISCONNECTED) vm.connect()
-        }
+        // onStart already ran when the permission is granted from the dialog.
+        LaunchedEffect(allowed) { if (allowed) vm.resume() }
 
         Column(
             Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -75,11 +90,14 @@ class MainActivity : ComponentActivity() {
                 return@Column
             }
             vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            when (vm.state) {
-                State.DISCONNECTED -> Devices(vm)
-                State.CONNECTING -> Text("Conectando…")
-                State.WAITING_CODE -> Code(vm)
-                State.CONNECTED -> Remote(vm)
+            when {
+                vm.step == Step.CONNECTING -> {
+                    Text("Conectando…")
+                    TextButton({ vm.cancel() }) { Text("Cancelar") }
+                }
+                vm.step == Step.WAITING_CODE -> Code(vm)
+                vm.paired -> Remote(vm)
+                else -> Devices(vm)
             }
         }
     }
@@ -88,11 +106,10 @@ class MainActivity : ComponentActivity() {
     private fun Devices(vm: RemoteViewModel) {
         Text(if (vm.found.isEmpty()) "Buscando televisores…" else "Televisores encontrados")
         vm.found.forEach { (name, ip) ->
-            Button({ vm.host = ip; vm.connect() }) { Text(name) }
+            Button({ vm.host = ip; vm.pair() }) { Text(name) }
         }
         OutlinedTextField(vm.host, { vm.host = it.trim() }, label = { Text("IP manual") }, singleLine = true)
-        Button({ vm.connect() }, enabled = vm.host.isNotEmpty()) { Text("Conectar") }
-        if (vm.paired) TextButton({ vm.forget() }) { Text("Olvidar televisor") }
+        Button({ vm.pair() }, enabled = vm.host.isNotEmpty()) { Text("Emparejar") }
     }
 
     @Composable
@@ -106,13 +123,17 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun Remote(vm: RemoteViewModel) {
+        val link by vm.link.collectAsStateWithLifecycle()
+        val connected = link is LinkState.Connected
+
         @Composable
         fun Key(label: String, key: RemoteKeyCode, description: String = label) = Button(
             { vm.send(key) },
             Modifier.widthIn(min = 88.dp).heightIn(min = 72.dp).semantics { contentDescription = description },
+            enabled = connected,
         ) { Text(label) }
 
-        Text("Conectado")
+        Text(status(link), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         Key("▲", RemoteKeyCode.KEYCODE_DPAD_UP, "Arriba")
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Key("◀", RemoteKeyCode.KEYCODE_DPAD_LEFT, "Izquierda")
@@ -124,6 +145,27 @@ class MainActivity : ComponentActivity() {
             Key("Atrás", RemoteKeyCode.KEYCODE_BACK)
             Key("Inicio", RemoteKeyCode.KEYCODE_HOME)
         }
-        TextButton({ vm.cancel() }) { Text("Desconectar") }
+        if (connected) {
+            TextButton({ vm.disconnect() }) { Text("Desconectar") }
+        } else {
+            Button({ vm.reconnect() }) { Text("Reconectar ahora") }
+        }
+        TextButton({ vm.forget() }) { Text("Olvidar televisor") }
+    }
+
+    private fun status(link: LinkState) = when (link) {
+        LinkState.Stopped -> "Desconectado"
+        LinkState.Connecting -> "Conectando…"
+        is LinkState.Connected -> if (link.isOn) "Conectado" else "Conectado · televisor en reposo"
+        is LinkState.Waiting -> message(link.failure) + " Reintentando…"
+        is LinkState.Failed -> message(link.failure)
+    }
+
+    private fun message(failure: Failure) = when (failure) {
+        Failure.UNREACHABLE -> "No se encuentra el televisor. Revisa que esté encendido y en la misma red Wi-Fi."
+        Failure.CONNECTION_LOST -> "Se perdió la conexión."
+        Failure.NOT_PAIRED -> "El televisor ya no reconoce este celular. Olvídalo y vuelve a emparejar."
+        Failure.WRONG_TV -> "En esa dirección hay otro dispositivo, no tu televisor emparejado."
+        Failure.PROTOCOL -> "El televisor respondió algo inesperado."
     }
 }

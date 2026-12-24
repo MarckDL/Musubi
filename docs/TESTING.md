@@ -22,9 +22,9 @@ Estados: pendiente, implementada, probada, no soportada. Al probar, anotar firmw
 | 3 | Código erróneo | Error claro, sin bloqueo | pendiente |
 | 4 | D-pad y OK | Mueve y selecciona | flecha derecha probada desde el PC; en la app el usuario confirma que funciona, sin detalle por tecla |
 | 5 | Home, Back | Actúa | Home probado desde el PC; Back pendiente |
-| 6 | Volumen, mute | Cambia; llega el nivel | pendiente |
-| 7 | Cerrar y abrir la app | Reconecta sin código | pendiente |
-| 8 | TV apagado o reiniciado | Aviso, sin cierre; reconecta | pendiente |
+| 6 | Volumen, mute | Cambia; llega el nivel | el nivel llega a la app; botones pendientes (Fase 3) |
+| 7 | Cerrar y abrir la app | Reconecta sin código | probada en el celular (2026-12-24): tras cerrar la app y al volver del inicio |
+| 8 | TV apagado o reiniciado | Aviso, sin cierre; reconecta | implementada, con pruebas automáticas; falta probar con el TV |
 | 9 | Power en reposo | Enciende (puede no soportarse) | pendiente |
 | 10 | Keystore + TLS 1.3 en el móvil | Handshake correcto | probada en el celular (Android 16): conecta |
 | 11 | Funciones que declara el TV | Registrar el valor de `remote_configure` | probada: 639 (ping, teclas, IME, voz, power, volumen, apps, y el bit 16 sin identificar) |
@@ -33,6 +33,9 @@ Estados: pendiente, implementada, probada, no soportada. Al probar, anotar firmw
 
 Para el caso 13: las referencias difieren en la posición del cursor (`len` en Python,
 `len-1` en el proyecto Kotlin); empezar por la de Python.
+
+| 14 | Olvidar el celular en el TV | La app pide volver a emparejar | implementada; error real del TV comprobado desde el PC |
+| 15 | El TV cambia de IP | La app lo sigue por mDNS | implementada, sin probar |
 
 ## Riesgos
 

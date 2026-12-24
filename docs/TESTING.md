@@ -1,0 +1,45 @@
+# Pruebas
+
+## Diseño de la prueba de concepto (Fase 1)
+
+**Paso A — desde el PC** (`:protocol`, comando de consola; certificado en un keystore local,
+fuera de git): emparejar y enviar `DPAD_DOWN`. Solo requiere leer el código en el TV.
+
+**Paso B — desde el móvil** (app mínima): pedir permiso, descubrir por NSD, emparejar con
+clave en Keystore, enviar una tecla.
+
+Salida de la fase: el cursor del televisor se mueve desde el móvil.
+
+## Casos
+
+Estados: pendiente, implementada, probada, no soportada. Al probar, anotar firmware
+(`V1037.01.00A.Q0313`), resultado observado y errores.
+
+| # | Prueba | Resultado esperado | Estado |
+|---|---|---|---|
+| 1 | Descubrir por mDNS | Aparece el TV | Visto desde el PC con `avahi-browse`; app pendiente |
+| 2 | Emparejar con código | `SecretAck` | probada desde el PC y el celular (2026-12-24) |
+| 3 | Código erróneo | Error claro, sin bloqueo | pendiente |
+| 4 | D-pad y OK | Mueve y selecciona | flecha derecha probada desde el PC; en la app el usuario confirma que funciona, sin detalle por tecla |
+| 5 | Home, Back | Actúa | Home probado desde el PC; Back pendiente |
+| 6 | Volumen, mute | Cambia; llega el nivel | pendiente |
+| 7 | Cerrar y abrir la app | Reconecta sin código | pendiente |
+| 8 | TV apagado o reiniciado | Aviso, sin cierre; reconecta | pendiente |
+| 9 | Power en reposo | Enciende (puede no soportarse) | pendiente |
+| 10 | Keystore + TLS 1.3 en el móvil | Handshake correcto | probada en el celular (Android 16): conecta |
+| 11 | Funciones que declara el TV | Registrar el valor de `remote_configure` | probada: 639 (ping, teclas, IME, voz, power, volumen, apps, y el bit 16 sin identificar) |
+| 12 | Deep links (7 apps) | Abre cada app | pendiente |
+| 13 | Texto con `ñ`, tildes, emoji | Se escribe igual | pendiente |
+
+Para el caso 13: las referencias difieren en la posición del cursor (`len` en Python,
+`len-1` en el proyecto Kotlin); empezar por la de Python.
+
+## Riesgos
+
+| Riesgo | Mitigación |
+|---|---|
+| Keystore incompatible con TLS | Caso 10; alternativa en ARCHITECTURE.md §3 |
+| El TV deja de aceptar el emparejamiento | Borrar datos de "Android TV Remote Service" en el TV |
+| La IP cambia | Redescubrir por mDNS |
+| El router aísla clientes o bloquea mDNS | IP manual |
+| Fallo de instalación en el móvil | Depuración USB activada; `adb` está en `~/Android/Sdk/platform-tools` |

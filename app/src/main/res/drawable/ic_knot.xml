@@ -1,0 +1,7 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Two interlocked rings: musubi means knot. The last arc redraws one crossing over the other ring. -->
+    <path android:strokeColor="#FFAE33" android:strokeWidth="7" android:pathData="M28 54a17 17 0 1 0 34 0a17 17 0 1 0 -34 0" />
+    <path android:strokeColor="#F2EEE3" android:strokeWidth="7" android:pathData="M46 54a17 17 0 1 0 34 0a17 17 0 1 0 -34 0" />
+    <path android:strokeColor="#FFAE33" android:strokeWidth="7" android:pathData="M59.7 46a17 17 0 0 1 2.3 8" />
+</vector>

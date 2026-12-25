@@ -62,3 +62,14 @@ Para el caso 13: las referencias difieren en la posición del cursor (`len` en P
 | La IP cambia | Redescubrir por mDNS |
 | El router aísla clientes o bloquea mDNS | IP manual |
 | Fallo de instalación en el móvil | Depuración USB activada; `adb` está en `~/Android/Sdk/platform-tools` |
+
+## Fase 5: ajustes
+
+| Prueba | Esperado | Estado |
+|--------|----------|--------|
+| Pantallas en tema oscuro y claro (rediseño ámbar) | Legibles, sin recortes | vistas en el celular (2026-12-25); botones de la rueda y las barras sin probar en el televisor |
+| Nombre del televisor | Aparece en la línea de estado | implementado, sin probar |
+| Ocultar y ordenar apps | La pestaña Apps lo respeta y se conserva al reabrir | orden cubierto por pruebas; sin probar en el celular |
+| Reconexión automática desactivada | Un solo intento y botón «Reconectar ahora» | cubierto por pruebas; sin probar en el televisor |
+| Olvidar televisor | Pide confirmación | implementado, sin probar |
+| Letra grande y TalkBack | Todo usable | sin probar |

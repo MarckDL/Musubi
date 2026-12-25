@@ -5,6 +5,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
@@ -13,18 +16,24 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
+import androidx.compose.runtime.remember
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SettingsRemote
-import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SettingsRemote
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -32,7 +41,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -51,10 +59,10 @@ import musubi.protocol.LinkState
 import remote.Remotemessage.RemoteDirection
 
 private enum class Tab(val title: String, val icon: ImageVector) {
-    CONTROL("Control", Icons.Filled.SettingsRemote),
-    APPS("Apps", Icons.Filled.Apps),
-    TOUCHPAD("Touchpad", Icons.Filled.TouchApp),
-    SETTINGS("Ajustes", Icons.Filled.Settings),
+    CONTROL("Control", Icons.Rounded.SettingsRemote),
+    APPS("Apps", Icons.Rounded.GridView),
+    TOUCHPAD("Touchpad", Icons.Rounded.TouchApp),
+    SETTINGS("Ajustes", Icons.Rounded.Settings),
 }
 
 class MainActivity : ComponentActivity() {
@@ -74,17 +82,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            // Graphite background with lighter surfaces for the controls.
-            val graphite = darkColorScheme(
-                background = Color(0xFF15171A),
-                surface = Color(0xFF15171A),
-                surfaceContainer = Color(0xFF1E2126),
-                secondaryContainer = Color(0xFF2C3038),
-                primary = Color(0xFF9FC9FF),
-                onPrimary = Color(0xFF00315C),
-                onSecondaryContainer = Color(0xFFE3E6EC),
-            )
-            MaterialTheme(colorScheme = graphite) {
+            val dark = when (vm.settings.theme) {
+                ThemeChoice.SYSTEM -> isSystemInDarkTheme()
+                ThemeChoice.LIGHT -> false
+                ThemeChoice.DARK -> true
+            }
+            // Status and navigation bar icons follow the theme of the app, not the phone's.
+            LaunchedEffect(dark) {
+                val bars = if (dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
+                enableEdgeToEdge(bars, bars)
+            }
+            MaterialTheme(colorScheme = if (dark) MusubiDark else MusubiLight, typography = MusubiType) {
                 Surface(Modifier.fillMaxSize()) { Screen() }
             }
         }
@@ -118,8 +126,10 @@ class MainActivity : ComponentActivity() {
                 }
             },
         ) { padding ->
+            // Each tab starts at its own top.
+            val scroll = remember(tab) { ScrollState(0) }
             Column(
-                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.fillMaxSize().padding(padding).verticalScroll(scroll).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -151,7 +161,22 @@ class MainActivity : ComponentActivity() {
     private fun Paired(vm: RemoteViewModel, tab: Tab) {
         val link by vm.link.collectAsStateWithLifecycle()
         // The connection state stays visible on every tab.
-        Text(status(link), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = CircleShape) {
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // The text says the state too; the dot is only a quick glance.
+                val dot = if (link is LinkState.Connected) Color(0xFF4CC38A) else MaterialTheme.colorScheme.tertiary
+                Box(Modifier.size(8.dp).background(dot, CircleShape))
+                Text(
+                    vm.alias.ifBlank { vm.announcedName } + " · " + status(link),
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
         if (link is LinkState.Waiting || link is LinkState.Failed || link == LinkState.Stopped) {
             Button({ vm.reconnect() }) { Text("Reconectar ahora") }
         }
@@ -168,12 +193,16 @@ class MainActivity : ComponentActivity() {
                     ) { typing = false }
                 }
             }
-            Tab.APPS -> AppsScreen(link, vm::launchApp)
+            Tab.APPS -> AppsScreen(link, vm.settings.appOrder - vm.settings.hiddenApps, vm::launchApp)
             Tab.TOUCHPAD -> TouchpadScreen(link is LinkState.Connected) { vm.send(it, RemoteDirection.SHORT) }
-            Tab.SETTINGS -> {
-                if (link != LinkState.Stopped) TextButton({ vm.disconnect() }) { Text("Desconectar") }
-                TextButton({ vm.forget() }) { Text("Olvidar televisor") }
-            }
+            Tab.SETTINGS -> SettingsScreen(
+                vm.settings,
+                tvName = vm.alias,
+                defaultName = vm.announcedName,
+                rename = vm::rename,
+                disconnect = if (link == LinkState.Stopped) null else vm::disconnect,
+                forget = vm::forget,
+            )
         }
     }
 

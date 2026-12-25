@@ -1,6 +1,24 @@
 package musubi.app
 
-import android.view.HapticFeedbackConstants
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Input
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.Surface
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
@@ -10,19 +28,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.VolumeDown
-import androidx.compose.material.icons.automirrored.filled.VolumeOff
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Input
-import androidx.compose.material.icons.filled.Keyboard
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -42,8 +47,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -70,47 +73,83 @@ fun RemoteScreen(
         key: RemoteKeyCode,
         description: String,
         icon: ImageVector? = null,
+        modifier: Modifier = Modifier.size(64.dp),
         hold: Hold = Hold.NONE,
-        size: Dp = 64.dp,
-        primary: Boolean = false,
-    ) = RemoteButton(description, icon, hold, size, primary, connected != null) { send(key, it) }
+        text: String? = null,
+        colors: ButtonColors = ButtonDefaults.filledTonalButtonColors(),
+    ) = RemoteButton(description, icon, text, hold, modifier, colors, connected != null) { send(key, it) }
+
+    /** A button that sits on a surface drawn behind it. */
+    @Composable
+    fun flat() = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSecondaryContainer)
+
+    @Composable
+    fun Pill(buttons: @Composable ColumnScope.(Modifier) -> Unit) = Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = CircleShape,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            buttons(Modifier.size(80.dp))
+        }
+    }
 
     Column(
         Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spread {
-            Key(RemoteKeyCode.KEYCODE_POWER, "Encender o apagar", Icons.Filled.PowerSettingsNew)
+            Key(
+                RemoteKeyCode.KEYCODE_POWER, "Encender o apagar", Icons.Rounded.PowerSettingsNew,
+                colors = ButtonDefaults.filledTonalButtonColors(
+                    MaterialTheme.colorScheme.tertiaryContainer,
+                    MaterialTheme.colorScheme.onTertiaryContainer,
+                ),
+            )
             Text(volumeText(connected), style = MaterialTheme.typography.titleMedium)
             InputMenu(connected != null, launch) { send(it, RemoteDirection.SHORT) }
         }
 
-        Key(RemoteKeyCode.KEYCODE_DPAD_UP, "Arriba", Icons.Filled.KeyboardArrowUp, Hold.REPEAT, 76.dp)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Key(RemoteKeyCode.KEYCODE_DPAD_LEFT, "Izquierda", Icons.Filled.KeyboardArrowLeft, Hold.REPEAT, 76.dp)
-            Key(RemoteKeyCode.KEYCODE_DPAD_CENTER, "OK", hold = Hold.LONG_PRESS, size = 76.dp, primary = true)
-            Key(RemoteKeyCode.KEYCODE_DPAD_RIGHT, "Derecha", Icons.Filled.KeyboardArrowRight, Hold.REPEAT, 76.dp)
+        // The direction wheel: four arrows on a disc with OK in the middle.
+        Box(Modifier.size(280.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)) {
+            @Composable
+            fun Arrow(key: RemoteKeyCode, name: String, icon: ImageVector, at: Alignment) =
+                Key(key, name, icon, Modifier.align(at).size(84.dp), Hold.REPEAT, colors = flat())
+            Arrow(RemoteKeyCode.KEYCODE_DPAD_UP, "Arriba", Icons.Rounded.KeyboardArrowUp, Alignment.TopCenter)
+            Arrow(RemoteKeyCode.KEYCODE_DPAD_LEFT, "Izquierda", Icons.AutoMirrored.Rounded.KeyboardArrowLeft, Alignment.CenterStart)
+            Arrow(RemoteKeyCode.KEYCODE_DPAD_RIGHT, "Derecha", Icons.AutoMirrored.Rounded.KeyboardArrowRight, Alignment.CenterEnd)
+            Arrow(RemoteKeyCode.KEYCODE_DPAD_DOWN, "Abajo", Icons.Rounded.KeyboardArrowDown, Alignment.BottomCenter)
+            Key(
+                RemoteKeyCode.KEYCODE_DPAD_CENTER, "OK",
+                modifier = Modifier.align(Alignment.Center).size(108.dp), hold = Hold.LONG_PRESS, text = "OK",
+                colors = ButtonDefaults.buttonColors(Amber, OnAmber),
+            )
         }
-        Key(RemoteKeyCode.KEYCODE_DPAD_DOWN, "Abajo", Icons.Filled.KeyboardArrowDown, Hold.REPEAT, 76.dp)
 
         Spread {
-            Key(RemoteKeyCode.KEYCODE_BACK, "Atrás", Icons.AutoMirrored.Filled.ArrowBack)
-            Key(RemoteKeyCode.KEYCODE_HOME, "Inicio", Icons.Filled.Home)
-            Key(RemoteKeyCode.KEYCODE_VOLUME_MUTE, "Silenciar", Icons.AutoMirrored.Filled.VolumeOff)
-        }
-        Spread {
-            Key(RemoteKeyCode.KEYCODE_VOLUME_DOWN, "Bajar volumen", Icons.AutoMirrored.Filled.VolumeDown, Hold.REPEAT)
-            Key(RemoteKeyCode.KEYCODE_VOLUME_UP, "Subir volumen", Icons.AutoMirrored.Filled.VolumeUp, Hold.REPEAT)
-            Key(RemoteKeyCode.KEYCODE_CHANNEL_DOWN, "Canal anterior", hold = Hold.REPEAT)
-            Key(RemoteKeyCode.KEYCODE_CHANNEL_UP, "Canal siguiente", hold = Hold.REPEAT)
-        }
-        // OK already pauses and resumes; arrows seek. On this TV fast-forward plays at 2x.
-        Spread {
-            Key(RemoteKeyCode.KEYCODE_MEDIA_FAST_FORWARD, "Velocidad 2×")
+            Key(RemoteKeyCode.KEYCODE_BACK, "Atrás", Icons.AutoMirrored.Rounded.ArrowBack)
+            Key(RemoteKeyCode.KEYCODE_HOME, "Inicio", Icons.Rounded.Home)
             FilledTonalButton(
                 openKeyboard, Modifier.size(64.dp), connected != null, CircleShape, contentPadding = PaddingValues(0.dp),
-            ) { Icon(Icons.Filled.Keyboard, "Teclado", Modifier.size(28.dp)) }
+            ) { Icon(Icons.Rounded.Keyboard, "Teclado", Modifier.size(28.dp)) }
+        }
+
+        Spread {
+            Pill {
+                Key(RemoteKeyCode.KEYCODE_VOLUME_UP, "Subir volumen", Icons.Rounded.Add, it, Hold.REPEAT, colors = flat())
+                Text("VOL", style = MaterialTheme.typography.labelMedium)
+                Key(RemoteKeyCode.KEYCODE_VOLUME_DOWN, "Bajar volumen", Icons.Rounded.Remove, it, Hold.REPEAT, colors = flat())
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Key(RemoteKeyCode.KEYCODE_VOLUME_MUTE, "Silenciar", Icons.AutoMirrored.Rounded.VolumeOff)
+                // OK already pauses and resumes; arrows seek. On this TV fast-forward plays at 2x.
+                Key(RemoteKeyCode.KEYCODE_MEDIA_FAST_FORWARD, "Velocidad 2×", text = "2×")
+            }
+            Pill {
+                Key(RemoteKeyCode.KEYCODE_CHANNEL_UP, "Canal siguiente", Icons.Rounded.KeyboardArrowUp, it, Hold.REPEAT, colors = flat())
+                Text("CH", style = MaterialTheme.typography.labelMedium)
+                Key(RemoteKeyCode.KEYCODE_CHANNEL_DOWN, "Canal anterior", Icons.Rounded.KeyboardArrowDown, it, Hold.REPEAT, colors = flat())
+            }
         }
     }
 }
@@ -135,7 +174,7 @@ private fun InputMenu(enabled: Boolean, launch: (String) -> Unit, sendKey: (Remo
     Box {
         FilledTonalButton(
             { open = true }, Modifier.size(64.dp), enabled, CircleShape, contentPadding = PaddingValues(0.dp),
-        ) { Icon(Icons.Filled.Input, "Cambiar entrada", Modifier.size(28.dp)) }
+        ) { Icon(Icons.AutoMirrored.Rounded.Input, "Cambiar entrada", Modifier.size(28.dp)) }
         DropdownMenu(open, { open = false }) {
             @Composable
             fun Option(name: String, choose: () -> Unit) = DropdownMenuItem(
@@ -170,13 +209,13 @@ private fun volumeText(state: LinkState.Connected?): String {
 private fun RemoteButton(
     description: String,
     icon: ImageVector?,
+    text: String?,
     hold: Hold,
-    size: Dp,
-    primary: Boolean,
+    modifier: Modifier,
+    colors: ButtonColors,
     enabled: Boolean,
     send: (RemoteDirection) -> Unit,
 ) {
-    val view = LocalView.current
     val interactions = remember { MutableInteractionSource() }
     val held = remember { mutableStateOf(false) }
     val currentSend by rememberUpdatedState(send)
@@ -188,7 +227,6 @@ private fun RemoteButton(
                 press?.cancel()
                 if (it is PressInteraction.Press) {
                     held.value = false
-                    view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     if (hold != Hold.NONE) {
                         press = launch {
                             holdKey(hold == Hold.LONG_PRESS, { held.value = true }) { d -> currentSend(d) }
@@ -204,28 +242,18 @@ private fun RemoteButton(
         if (!held.value) send(RemoteDirection.SHORT)
         held.value = false
     }
-    val label: @Composable () -> Unit = {
+    Button(
+        onClick, modifier, enabled, CircleShape, colors,
+        contentPadding = PaddingValues(0.dp), interactionSource = interactions,
+    ) {
         if (icon != null) {
-            Icon(icon, description, Modifier.size(28.dp))
+            Icon(icon, description, Modifier.size(32.dp))
         } else {
-            // Channel and speed buttons are labelled with text.
             Text(
-                when (description) {
-                    "Canal anterior" -> "CH−"
-                    "Canal siguiente" -> "CH+"
-                    "Velocidad 2×" -> "2×"
-                    else -> description
-                },
+                text.orEmpty(),
+                Modifier.semantics { contentDescription = description },
+                style = MaterialTheme.typography.titleLarge,
             )
         }
-    }
-    val modifier = Modifier.size(size)
-    val padding = PaddingValues(0.dp)
-    if (primary) {
-        Button(onClick, modifier, enabled, CircleShape, ButtonDefaults.buttonColors(), contentPadding = padding,
-            interactionSource = interactions) { label() }
-    } else {
-        FilledTonalButton(onClick, modifier, enabled, CircleShape, contentPadding = padding,
-            interactionSource = interactions) { label() }
     }
 }

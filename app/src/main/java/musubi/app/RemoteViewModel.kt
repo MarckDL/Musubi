@@ -43,13 +43,24 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     /** Name to IP of the TVs announced on the network. */
     val found = mutableStateMapOf<String, String>()
 
+    val settings = Settings(app)
     private val prefs = app.getSharedPreferences("tv", 0)
+
+    /** Name the user gave the TV; blank shows the one it announces. */
+    var alias by mutableStateOf(prefs.getString("alias", "").orEmpty())
+        private set
+    val announcedName get() = prefs.getString("name", null) ?: "Televisor"
+
+    fun rename(value: String) {
+        alias = value
+        prefs.edit().putString("alias", value).apply()
+    }
     var host by mutableStateOf(prefs.getString("host", "").orEmpty())
     var paired by mutableStateOf(prefs.contains("cert"))
         private set
 
     private val identity by lazy { Identity() }
-    private val controller = RemoteController(viewModelScope, ::openLink)
+    private val controller = RemoteController(viewModelScope, ::openLink, retries = { settings.reconnect })
     val link = controller.state
 
     private var socket: SSLSocket? = null
@@ -202,6 +213,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         cancel()
         prefs.edit().clear().apply()
         paired = false
+        alias = ""
         error = null
     }
 

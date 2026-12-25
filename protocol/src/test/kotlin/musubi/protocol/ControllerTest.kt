@@ -103,6 +103,23 @@ class ControllerTest {
         assertEquals(LinkState.Failed(Failure.WRONG_TV), controller.state.value)
     }
 
+    @Test fun `does not retry when automatic reconnection is off`() = runTest {
+        var attempts = 0
+        val controller = RemoteController(
+            backgroundScope,
+            {
+                attempts++
+                throw ConnectException("refused")
+            },
+            StandardTestDispatcher(testScheduler),
+            retries = { false },
+        )
+        controller.start()
+        advanceTimeBy(60_000)
+        assertEquals(1, attempts)
+        assertEquals(LinkState.Failed(Failure.UNREACHABLE), controller.state.value)
+    }
+
     @Test fun `stop cancels the pending retry`() = runTest {
         var attempts = 0
         val controller = controller {

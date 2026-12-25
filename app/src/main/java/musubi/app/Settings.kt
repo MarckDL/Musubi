@@ -1,0 +1,42 @@
+package musubi.app
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+
+enum class ThemeChoice(val title: String) { SYSTEM("Sistema"), LIGHT("Claro"), DARK("Oscuro") }
+
+/** Preferences of this phone; forgetting the TV does not reset them. */
+class Settings(context: Context) {
+    private val prefs = context.getSharedPreferences("settings", 0)
+
+    var theme by mutableStateOf(ThemeChoice.entries.firstOrNull { it.name == prefs.getString("theme", null) } ?: ThemeChoice.DARK)
+        private set
+    var reconnect by mutableStateOf(prefs.getBoolean("reconnect", true))
+        private set
+    var appOrder by mutableStateOf(arrange(tvApps.map { it.name }, prefs.getString("order", "").orEmpty().split("\n")))
+        private set
+    var hiddenApps by mutableStateOf(prefs.getStringSet("hidden", null).orEmpty().toSet())
+        private set
+
+    fun chooseTheme(value: ThemeChoice) {
+        theme = value
+        prefs.edit().putString("theme", value.name).apply()
+    }
+
+    fun setReconnectEnabled(value: Boolean) {
+        reconnect = value
+        prefs.edit().putBoolean("reconnect", value).apply()
+    }
+
+    fun moveApp(name: String, delta: Int) {
+        appOrder = move(appOrder, name, delta)
+        prefs.edit().putString("order", appOrder.joinToString("\n")).apply()
+    }
+
+    fun showApp(name: String, visible: Boolean) {
+        hiddenApps = if (visible) hiddenApps - name else hiddenApps + name
+        prefs.edit().putStringSet("hidden", hiddenApps).apply()
+    }
+}

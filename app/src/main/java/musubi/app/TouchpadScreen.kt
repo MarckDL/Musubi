@@ -1,9 +1,14 @@
 package musubi.app
 
-import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.TouchApp
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -15,7 +20,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
@@ -25,16 +29,14 @@ import remote.Remotemessage.RemoteKeyCode
 
 @Composable
 fun TouchpadScreen(enabled: Boolean, send: (RemoteKeyCode) -> Unit) {
-    val view = LocalView.current
     val current by rememberUpdatedState { key: RemoteKeyCode ->
         if (enabled) {
-            view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             send(key)
         }
     }
 
     Surface(
-        Modifier.fillMaxWidth().height(440.dp)
+        Modifier.fillMaxWidth().height(520.dp)
             .semantics {
                 contentDescription = "Touchpad. Toca para confirmar; las flechas están en Control."
                 onClick { current(RemoteKeyCode.KEYCODE_DPAD_CENTER); true }
@@ -47,11 +49,12 @@ fun TouchpadScreen(enabled: Boolean, send: (RemoteKeyCode) -> Unit) {
                     pad.drag(amount.x, amount.y)?.let { current(it) }
                 }
             },
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = MaterialTheme.colorScheme.secondaryContainer,
         shape = MaterialTheme.shapes.extraLarge,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text("Desliza para moverte · toca para OK")
+        Column(verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Rounded.TouchApp, null, Modifier.size(56.dp), Amber)
+            Text("Desliza para moverte · toca para OK", Modifier.padding(top = 12.dp))
         }
     }
 }

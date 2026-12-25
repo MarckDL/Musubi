@@ -68,6 +68,7 @@ class RemoteController(
     private val scope: CoroutineScope,
     private val open: () -> Link,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val retries: () -> Boolean = { true },
 ) {
     private val _state = MutableStateFlow<LinkState>(LinkState.Stopped)
     val state: StateFlow<LinkState> = _state.asStateFlow()
@@ -145,7 +146,7 @@ class RemoteController(
                 classify(e)
             }
             currentCoroutineContext().ensureActive()
-            if (failure == Failure.NOT_PAIRED || failure == Failure.WRONG_TV) {
+            if (failure == Failure.NOT_PAIRED || failure == Failure.WRONG_TV || !retries()) {
                 publish(LinkState.Failed(failure))
                 return
             }

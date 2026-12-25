@@ -3,6 +3,10 @@ package musubi.app
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -23,7 +27,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Updating is manual: nothing is checked or downloaded until the user asks. */
+/** Searching on demand; unlike the dialog at launch, it reports every outcome. */
 @Composable
 fun UpdateSection() {
     val context = LocalContext.current
@@ -72,8 +76,7 @@ fun UpdateSection() {
             Button(
                 {
                     work("Descargando…", "No se pudo descargar. Inténtalo de nuevo.") {
-                        val apk = withContext(Dispatchers.IO) { download(context, release) }
-                        install(context, apk)
+                        downloadAndInstall(context, release)
                         message = "Confirma la instalación en la ventana de Android."
                     }
                 },
@@ -82,4 +85,41 @@ fun UpdateSection() {
             ) { Text("Descargar e instalar ${release.version}") }
         }
     }
+}
+
+/** Shown at launch when there is a newer version. [close] says whether to stop offering this one. */
+@Composable
+fun UpdateDialog(release: Release, close: (putOff: Boolean) -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
+    // Once an update was attempted, closing is not the same as leaving it for later.
+    val later = { if (!busy) close(message == null) }
+    AlertDialog(
+        onDismissRequest = later,
+        title = { Text("Musubi ${release.version} disponible") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (release.notes.isNotEmpty()) Text(release.notes)
+                message?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                {
+                    busy = true
+                    message = "Descargando…"
+                    scope.launch {
+                        runCatching { downloadAndInstall(context, release) }
+                            .onSuccess { message = "Confirma la instalación en la ventana de Android." }
+                            .onFailure { message = "No se pudo descargar. Inténtalo de nuevo." }
+                        busy = false
+                    }
+                },
+                enabled = !busy,
+            ) { Text("Actualizar") }
+        },
+        dismissButton = { TextButton(later, enabled = !busy) { Text(if (message == null) "Después" else "Cerrar") } },
+    )
 }

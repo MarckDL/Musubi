@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.4 (2026-12-25)
+
+- Al abrirse, la app avisa si hay una versión nueva; «Después» no vuelve a ofrecer esa versión.
+- Modo infrarrojos, sin Wi-Fi ni emparejamiento, en celulares con emisor: control, touchpad y los botones de
+  Netflix, YouTube, Prime Video y Disney+.
+- Los celulares con emisor eligen entre Wi-Fi e infrarrojos la primera vez.
+- Ajustes en grupos separados; la lista de apps se reordena arrastrando, con icono e interruptor, y se puede restablecer.
+
 ## 0.3 (2026-12-25)
 
 - Al abrir la app tras actualizar, un aviso muestra las novedades de la versión.

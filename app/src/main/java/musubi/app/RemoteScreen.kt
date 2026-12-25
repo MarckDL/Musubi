@@ -10,6 +10,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.Icons
@@ -66,8 +67,10 @@ fun RemoteScreen(
     openKeyboard: () -> Unit,
     launch: (String) -> Unit,
     send: (RemoteKeyCode, RemoteDirection) -> Unit,
+    infrared: Boolean = false,
 ) {
     val connected = link as? LinkState.Connected
+    val enabled = infrared || connected != null
 
     @Composable
     fun Key(
@@ -78,7 +81,7 @@ fun RemoteScreen(
         hold: Hold = Hold.NONE,
         text: String? = null,
         colors: ButtonColors = ButtonDefaults.filledTonalButtonColors(),
-    ) = RemoteButton(description, icon, text, hold, modifier, colors, connected != null) { send(key, it) }
+    ) = RemoteButton(description, icon, text, hold, modifier, colors, enabled) { send(key, it) }
 
     /** A button that sits on a surface drawn behind it. */
     @Composable
@@ -107,8 +110,14 @@ fun RemoteScreen(
                     MaterialTheme.colorScheme.onTertiaryContainer,
                 ),
             )
-            Text(volumeText(connected), style = MaterialTheme.typography.titleMedium)
-            InputMenu(connected != null, launch) { send(it, RemoteDirection.SHORT) }
+            // Infrared hears nothing back, so there is no level to show.
+            Text(if (infrared) "" else volumeText(connected), style = MaterialTheme.typography.titleMedium)
+            // By infrared the TV's own input panel opens, which the network cannot do.
+            if (infrared) {
+                Key(RemoteKeyCode.KEYCODE_TV_INPUT, "Cambiar entrada", Icons.AutoMirrored.Rounded.Input)
+            } else {
+                InputMenu(enabled, launch) { send(it, RemoteDirection.SHORT) }
+            }
         }
 
         // The direction wheel: four arrows on a disc with OK in the middle.
@@ -134,9 +143,13 @@ fun RemoteScreen(
         Spread {
             Key(RemoteKeyCode.KEYCODE_BACK, "Atrás", Icons.AutoMirrored.Rounded.ArrowBack)
             Key(RemoteKeyCode.KEYCODE_HOME, "Inicio", Icons.Rounded.Home)
-            FilledTonalButton(
-                openKeyboard, Modifier.size(64.dp), connected != null, CircleShape, contentPadding = PaddingValues(0.dp),
-            ) { Icon(Icons.Rounded.Keyboard, "Teclado", Modifier.size(28.dp)) }
+            if (infrared) {
+                Key(RemoteKeyCode.KEYCODE_MENU, "Menú", Icons.Rounded.Menu)
+            } else {
+                FilledTonalButton(
+                    openKeyboard, Modifier.size(64.dp), enabled, CircleShape, contentPadding = PaddingValues(0.dp),
+                ) { Icon(Icons.Rounded.Keyboard, "Teclado", Modifier.size(28.dp)) }
+            }
         }
 
         Spread {

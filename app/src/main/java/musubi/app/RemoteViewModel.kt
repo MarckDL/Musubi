@@ -1,6 +1,7 @@
 package musubi.app
 
 import android.app.Application
+import android.hardware.ConsumerIrManager
 import android.net.Uri
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
@@ -63,16 +64,67 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     private val controller = RemoteController(viewModelScope, ::openLink, retries = { settings.reconnect })
     val link = controller.state
 
+    private val blaster = app.getSystemService(ConsumerIrManager::class.java)?.takeIf { it.hasIrEmitter() }
+    val hasInfrared = blaster != null
+
+    /** Controlling by infrared: no network, no pairing and nothing heard back from the TV. */
+    var infrared by mutableStateOf(hasInfrared && settings.infrared)
+        private set
+
+    // Transmitting blocks for the length of the signal; one at a time and in order.
+    private val irQueue = Dispatchers.IO.limitedParallelism(1)
+
+    fun useInfrared(on: Boolean) {
+        settings.setInfraredEnabled(on)
+        infrared = on && hasInfrared
+        error = null
+        if (infrared) {
+            cancel()
+            pause()
+        } else {
+            resume()
+        }
+    }
+
+    private fun emit(pattern: IntArray) {
+        viewModelScope.launch(irQueue) {
+            // Some phones reject the frequency or have no working emitter.
+            runCatching { blaster?.transmit(IR_CARRIER_HZ, pattern) }
+        }
+    }
+
+    /** For the keys that have no key code, such as the app buttons. */
+    fun sendInfrared(command: Int) = emit(irCommand(command))
+
     private var socket: SSLSocket? = null
     private var pairing: Pairing? = null
     private var pairingJob: Job? = null
     private var tvCert: X509Certificate? = null
+
+    /** A newer version found when the app started. */
+    var update by mutableStateOf<Release?>(null)
+        private set
+
+    init {
+        viewModelScope.launch {
+            // Silent on failure: the button in settings is the one that reports errors.
+            val latest = withContext(Dispatchers.IO) { runCatching { latestRelease() }.getOrNull() }
+            val current = app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty()
+            update = offer(latest, current, settings.putOffUpdate)
+        }
+    }
+
+    fun closeUpdate(putOff: Boolean) {
+        if (putOff) update?.let { settings.putOff(it.version) }
+        update = null
+    }
 
     private val nsd = app.getSystemService(NsdManager::class.java)
     private var discovery: NsdManager.DiscoveryListener? = null
 
     /** Called when the app comes to the foreground. */
     fun resume() {
+        if (infrared) return
         discover()
         if (paired) controller.start()
     }
@@ -132,7 +184,9 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
 
     fun disconnect() = controller.stop()
 
-    fun send(key: RemoteKeyCode, direction: RemoteDirection) = controller.sendKey(key, direction)
+    fun send(key: RemoteKeyCode, direction: RemoteDirection) {
+        if (infrared) irPattern(key, direction)?.let { emit(it) } else controller.sendKey(key, direction)
+    }
 
     fun launchApp(link: String) = controller.launchApp(link)
 

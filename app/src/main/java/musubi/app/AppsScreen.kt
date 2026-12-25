@@ -39,13 +39,15 @@ internal class TvApp(
     val confirmed: Boolean = true,
     /** Wordmarks need more room than symbols. */
     val logoSize: Int = 52,
+    /** Infrared command of the app's button on the TV's remote; apps without one cannot be opened that way. */
+    val infrared: Int? = null,
 )
 
 internal val tvApps = listOf(
-    TvApp("Netflix", "netflix://", "com.netflix.ninja", Color.Black, R.drawable.logo_netflix, Color(0xFFE50914)),
-    TvApp("YouTube", "https://www.youtube.com", "com.google.android.youtube.tv", Color.White, R.drawable.logo_youtube, Color(0xFFFF0000)),
-    TvApp("Prime Video", "https://app.primevideo.com", "com.amazon.amazonvideo.livingroom", Color(0xFF00648F), R.drawable.logo_primevideo, logoSize = 88),
-    TvApp("Disney+", "https://www.disneyplus.com", "com.disney.disneyplus", Color(0xFF113CCF), R.drawable.logo_disney, logoSize = 84),
+    TvApp("Netflix", "netflix://", "com.netflix.ninja", Color.Black, R.drawable.logo_netflix, Color(0xFFE50914), infrared = 0x2D),
+    TvApp("YouTube", "https://www.youtube.com", "com.google.android.youtube.tv", Color.White, R.drawable.logo_youtube, Color(0xFFFF0000), infrared = 0xAA),
+    TvApp("Prime Video", "https://app.primevideo.com", "com.amazon.amazonvideo.livingroom", Color(0xFF00648F), R.drawable.logo_primevideo, logoSize = 88, infrared = 0xBB),
+    TvApp("Disney+", "https://www.disneyplus.com", "com.disney.disneyplus", Color(0xFF113CCF), R.drawable.logo_disney, logoSize = 84, infrared = 0x6A),
     TvApp("Max", "https://play.max.com", "com.wbd.stream", Color.Black, R.drawable.logo_hbomax),
     TvApp("Crunchyroll", "crunchyroll://", "com.crunchyroll.crunchyroid", Color(0xFFF47521), R.drawable.logo_crunchyroll),
     TvApp("Spotify", "https://open.spotify.com", "com.spotify.tv.android", Color(0xFF121212), R.drawable.logo_spotify, Color(0xFF1ED760), confirmed = false),
@@ -54,19 +56,29 @@ internal val tvApps = listOf(
 private const val COLUMNS = 3
 
 @Composable
-fun AppsScreen(link: LinkState, visible: List<String>, launch: (String) -> Unit) {
+fun AppsScreen(
+    link: LinkState,
+    visible: List<String>,
+    launch: (String) -> Unit,
+    /** Given when controlling by infrared. */
+    sendInfrared: ((Int) -> Unit)? = null,
+) {
     val connected = link as? LinkState.Connected
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (visible.isEmpty()) Text("Ocultaste todas las apps. Actívalas en Ajustes.")
-        visible.mapNotNull { name -> tvApps.find { it.name == name } }.chunked(COLUMNS).forEach { row ->
+        val apps = visible.mapNotNull { name -> tvApps.find { it.name == name } }
+            .filter { sendInfrared == null || it.infrared != null }
+        apps.chunked(COLUMNS).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { app ->
                     val onScreen = connected?.currentApp == app.packageName
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Tile(app, onScreen, connected != null) { launch(app.link) }
+                        Tile(app, onScreen, sendInfrared != null || connected != null) {
+                            if (sendInfrared != null) sendInfrared(app.infrared!!) else launch(app.link)
+                        }
                         val note = when {
                             onScreen -> "En pantalla"
-                            !app.confirmed -> "Sin confirmar"
+                            sendInfrared == null && !app.confirmed -> "Sin confirmar"
                             else -> null
                         }
                         Text(app.name, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
@@ -81,7 +93,11 @@ fun AppsScreen(link: LinkState, visible: List<String>, launch: (String) -> Unit)
         }
         // The protocol reports neither installed apps nor launch errors.
         Text(
-            "Si una app no se abre, puede que no esté instalada o que su enlace no funcione en este televisor.",
+            if (sendInfrared != null) {
+                "Por infrarrojos solo se abren las apps que tienen botón en el control. Las demás: Inicio y flechas."
+            } else {
+                "Si una app no se abre, puede que no esté instalada o que su enlace no funcione en este televisor."
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

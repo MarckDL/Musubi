@@ -17,6 +17,11 @@ class Settings(context: Context) {
         private set
     var reconnect by mutableStateOf(prefs.getBoolean("reconnect", true))
         private set
+    var infrared by mutableStateOf(prefs.getBoolean("infrared", false))
+        private set
+    /** False until the user picks Wi-Fi or infrared; only phones with an emitter are asked. */
+    var connectionChosen by mutableStateOf(prefs.contains("infrared"))
+        private set
     var appOrder by mutableStateOf(arrange(tvApps.map { it.name }, prefs.getString("order", "").orEmpty().split("\n")))
         private set
     var hiddenApps by mutableStateOf(prefs.getStringSet("hidden", null).orEmpty().toSet())
@@ -32,14 +37,34 @@ class Settings(context: Context) {
         prefs.edit().putInt("accent", value).apply()
     }
 
+    /** The version left for later; the launch dialog stops offering it. */
+    val putOffUpdate: String? get() = prefs.getString("putOff", null)
+
+    fun putOff(version: String) {
+        prefs.edit().putString("putOff", version).apply()
+    }
+
     fun setReconnectEnabled(value: Boolean) {
         reconnect = value
         prefs.edit().putBoolean("reconnect", value).apply()
     }
 
+    fun setInfraredEnabled(value: Boolean) {
+        infrared = value
+        connectionChosen = true
+        prefs.edit().putBoolean("infrared", value).apply()
+    }
+
     fun moveApp(name: String, delta: Int) {
         appOrder = move(appOrder, name, delta)
         prefs.edit().putString("order", appOrder.joinToString("\n")).apply()
+    }
+
+    /** The order the app came with, all apps shown. */
+    fun resetApps() {
+        appOrder = tvApps.map { it.name }
+        hiddenApps = emptySet()
+        prefs.edit().remove("order").remove("hidden").apply()
     }
 
     fun showApp(name: String, visible: Boolean) {

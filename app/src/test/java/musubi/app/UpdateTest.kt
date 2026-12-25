@@ -16,6 +16,15 @@ class UpdateTest {
         assertFalse(isNewer("0.1", "0.2"))
     }
 
+    @Test fun `offers only a newer version that was not put off`() {
+        val found = Release("0.5", "url")
+        assertEquals(found, offer(found, current = "0.4", putOff = null))
+        assertEquals(found, offer(found, current = "0.4", putOff = "0.4.1"))
+        assertNull(offer(found, current = "0.4", putOff = "0.5"))
+        assertNull(offer(found, current = "0.5", putOff = null))
+        assertNull(offer(null, current = "0.4", putOff = null))
+    }
+
     private fun release(url: String) =
         """{"tag_name":"v0.3","assets":[{"browser_download_url":"https://github.com/x/notes.txt"},
             {"browser_download_url":"$url"}]}"""

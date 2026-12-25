@@ -3,6 +3,8 @@ package musubi.app
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -23,6 +25,10 @@ fun isNewer(version: String, than: String): Boolean {
     }
     return false
 }
+
+/** What the app offers on its own: something newer the user did not leave for later. */
+fun offer(latest: Release?, current: String, putOff: String?): Release? =
+    latest?.takeIf { isNewer(it.version, current) && it.version != putOff }
 
 /** Null when the release has no APK attached on GitHub. */
 fun parseRelease(json: String): Release? {
@@ -56,6 +62,9 @@ fun download(context: Context, release: Release): File {
     check(context.packageManager.getPackageArchiveInfo(file.path, 0)?.packageName == context.packageName)
     return file
 }
+
+suspend fun downloadAndInstall(context: Context, release: Release) =
+    install(context, withContext(Dispatchers.IO) { download(context, release) })
 
 /** Hands the APK to the system installer, which asks the user before doing anything. */
 fun install(context: Context, apk: File) {

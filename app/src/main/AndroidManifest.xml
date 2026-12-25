@@ -5,6 +5,10 @@
     <!-- To open a downloaded update; Android still asks the user. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- For phones with an infrared emitter; the rest install the app all the same. -->
+    <uses-permission android:name="android.permission.TRANSMIT_IR" />
+    <uses-feature android:name="android.hardware.consumerir" android:required="false" />
+
     <application
         android:allowBackup="false"
         android:label="Musubi"

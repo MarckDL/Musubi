@@ -11,6 +11,9 @@ Personal, para casa. Fases 0 a 6 del plan programadas; qué está probado en el 
 
 No necesita ADB, opciones de desarrollador ni instalar nada en el televisor.
 
+Si el celular tiene emisor de infrarrojos, al entrar por primera vez se elige entre Wi-Fi e infrarrojos
+(se cambia en Ajustes > Televisor). Por infrarrojos no hace falta Wi-Fi ni emparejar: control, touchpad y algunas apps, apuntando al televisor.
+
 ## Instalar el APK en otro celular
 
 Android 8 o superior (no sirve en iPhone).
@@ -37,6 +40,7 @@ Televisor de referencia: Hisense «SmartTV 4K FFM», Android TV 12.
 | Atajos a apps | probados Max y Crunchyroll; Netflix, YouTube, Prime y Disney+ sin reporte; Spotify no instalado |
 | Ajustes, colores y tema | vistos en parte en el celular |
 | Encendido, canales, Atrás | sin probar |
+| Modo infrarrojos | probado |
 | Televisor apagado o con otra IP | programada, sin probar en el televisor |
 | Panel de entradas del televisor y unidad USB | no soportadas |
 

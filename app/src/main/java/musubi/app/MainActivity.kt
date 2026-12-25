@@ -112,6 +112,7 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(colorScheme = colors, typography = MusubiType) {
                 Surface(Modifier.fillMaxSize()) { Screen() }
                 WhatsNew()
+                vm.update?.let { UpdateDialog(it, vm::closeUpdate) }
             }
         }
     }
@@ -128,7 +129,7 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(allowed) { if (allowed) vm.resume() }
 
         var tab by rememberSaveable { mutableStateOf(Tab.CONTROL) }
-        val showTabs = allowed && vm.paired && vm.step == Step.IDLE
+        val showTabs = vm.infrared || allowed && vm.paired && vm.step == Step.IDLE
 
         Scaffold(
             bottomBar = {
@@ -153,6 +154,18 @@ class MainActivity : ComponentActivity() {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                if (vm.infrared) {
+                    Infrared(vm, tab)
+                    return@Column
+                }
+                // Asked once, before anything about the network: infrared does not need it.
+                if (vm.hasInfrared && !vm.paired && !vm.settings.connectionChosen) {
+                    ChooseConnection(
+                        wifi = { vm.settings.setInfraredEnabled(false) },
+                        infrared = { vm.useInfrared(true) },
+                    )
+                    return@Column
+                }
                 if (!allowed) {
                     Permission { ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }
                     return@Column
@@ -162,7 +175,10 @@ class MainActivity : ComponentActivity() {
                     vm.step == Step.CONNECTING -> Connecting(vm::cancel)
                     vm.step == Step.WAITING_CODE -> Code(vm::submitCode, vm::cancel)
                     vm.paired -> Paired(vm, tab)
-                    else -> Devices(vm.found, vm.host, { vm.host = it }, vm::pair)
+                    else -> {
+                        Devices(vm.found, vm.host, { vm.host = it }, vm::pair)
+                        if (vm.hasInfrared) TextButton({ vm.useInfrared(true) }) { Text("Usar infrarrojos, sin Wi-Fi") }
+                    }
                 }
             }
         }
@@ -172,24 +188,14 @@ class MainActivity : ComponentActivity() {
     private fun Paired(vm: RemoteViewModel, tab: Tab) {
         val link by vm.link.collectAsStateWithLifecycle()
         // The connection state stays visible on every tab.
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = CircleShape) {
-            Row(
-                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // The text says the state too; the dot is only a quick glance.
-                val dot = if (link is LinkState.Connected) Color(0xFF4CC38A) else MaterialTheme.colorScheme.tertiary
-                Box(Modifier.size(8.dp).background(dot, CircleShape))
-                Text(
-                    vm.alias.ifBlank { vm.announcedName } + " · " + status(link),
-                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
-        }
+        // The text says the state too; the dot is only a quick glance.
+        StatusPill(
+            vm.alias.ifBlank { vm.announcedName } + " · " + status(link),
+            if (link is LinkState.Connected) Color(0xFF4CC38A) else MaterialTheme.colorScheme.tertiary,
+        )
         if (link is LinkState.Waiting || link is LinkState.Failed || link == LinkState.Stopped) {
             Button({ vm.reconnect() }) { Text("Reconectar ahora") }
+            if (vm.hasInfrared) TextButton({ vm.useInfrared(true) }) { Text("Usar infrarrojos") }
         }
         when (tab) {
             Tab.CONTROL -> {
@@ -206,16 +212,55 @@ class MainActivity : ComponentActivity() {
             }
             Tab.APPS -> AppsScreen(link, vm.settings.appOrder - vm.settings.hiddenApps, vm::launchApp)
             Tab.TOUCHPAD -> TouchpadScreen(link is LinkState.Connected) { vm.send(it, RemoteDirection.SHORT) }
-            Tab.SETTINGS -> SettingsScreen(
-                vm.settings,
-                tvName = vm.alias,
-                defaultName = vm.announcedName,
-                rename = vm::rename,
-                disconnect = if (link == LinkState.Stopped) null else vm::disconnect,
-                forget = vm::forget,
-            )
+            Tab.SETTINGS -> Preferences(vm, disconnect = if (link == LinkState.Stopped) null else vm::disconnect)
         }
     }
+
+    /** The same tabs by infrared: what needs an answer from the TV is missing. */
+    @Composable
+    private fun Infrared(vm: RemoteViewModel, tab: Tab) {
+        StatusPill("Infrarrojos · apunta al televisor", MaterialTheme.colorScheme.tertiary)
+        when (tab) {
+            Tab.CONTROL -> RemoteScreen(LinkState.Stopped, openKeyboard = {}, launch = {}, send = vm::send, infrared = true)
+            Tab.APPS -> AppsScreen(
+                LinkState.Stopped,
+                vm.settings.appOrder - vm.settings.hiddenApps,
+                launch = {},
+                sendInfrared = vm::sendInfrared,
+            )
+            Tab.TOUCHPAD -> TouchpadScreen(enabled = true) { vm.send(it, RemoteDirection.SHORT) }
+            Tab.SETTINGS -> Preferences(vm, disconnect = null)
+        }
+    }
+
+    @Composable
+    private fun Preferences(vm: RemoteViewModel, disconnect: (() -> Unit)?) = SettingsScreen(
+        vm.settings,
+        tvName = vm.alias,
+        defaultName = vm.announcedName,
+        rename = vm::rename,
+        infrared = vm.infrared,
+        useInfrared = if (vm.hasInfrared) vm::useInfrared else null,
+        disconnect = disconnect,
+        forget = if (vm.paired && !vm.infrared) vm::forget else null,
+    )
+
+    @Composable
+    private fun StatusPill(text: String, dot: Color) =
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = CircleShape) {
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.size(8.dp).background(dot, CircleShape))
+                Text(
+                    text,
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
 
     private fun status(link: LinkState) = when (link) {
         LinkState.Stopped -> "Desconectado"

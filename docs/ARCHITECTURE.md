@@ -28,3 +28,11 @@ protocolo estarían vacías.
 4. **`targetSdk 37` + `ACCESS_LOCAL_NETWORK`.** El selector de NSD evita el permiso, pero no
    cubre la IP manual que pide el plan.
 5. **`minSdk`**: se decide según la versión de Android del móvil que se vaya a usar.
+
+## Infrarrojos como alternativa (0.4)
+
+Para celulares con emisor, sin red ni emparejamiento. Es de un solo sentido: no hay estado del
+televisor, teclado ni apps sin botón propio en el control. `Infrared.kt` traduce las mismas teclas
+que usa el modo Wi-Fi a tramas NEC (dirección extendida `00 BF`, códigos de Flipper-IRDB, CC0), y
+`RemoteViewModel.send` elige por dónde salen, así las pantallas no cambian. Mantener OK emite la
+trama y códigos de repetición durante un segundo. Probado en el televisor de referencia.

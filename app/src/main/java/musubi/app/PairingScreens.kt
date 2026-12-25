@@ -11,6 +11,10 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Tv
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material.icons.rounded.Wifi
+import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -54,6 +58,43 @@ private fun Header(title: String, hint: String) {
 fun Permission(allow: () -> Unit) {
     Header("Musubi", "Para encontrar y controlar tu televisor necesita acceso a la red local.")
     Button(allow, primaryAction) { Text("Permitir") }
+}
+
+@Composable
+fun ChooseConnection(wifi: () -> Unit, infrared: () -> Unit) {
+    Header("Musubi", "¿Cómo quieres controlar el televisor? Puedes cambiarlo después en Ajustes.")
+    Choice(
+        Icons.Rounded.Wifi,
+        "Por Wi-Fi",
+        "Para Android TV. Con teclado y nivel de volumen. Se empareja una vez.",
+        wifi,
+    )
+    Choice(
+        Icons.Rounded.SettingsRemote,
+        "Por infrarrojos",
+        "Apuntando al televisor Hisense, sin Wi-Fi ni emparejar.",
+        infrared,
+    )
+}
+
+@Composable
+private fun Choice(icon: ImageVector, title: String, detail: String, pick: () -> Unit) = Surface(
+    onClick = pick,
+    modifier = Modifier.fillMaxWidth(),
+    shape = MaterialTheme.shapes.large,
+    color = MaterialTheme.colorScheme.secondaryContainer,
+) {
+    Row(
+        Modifier.heightIn(min = 96.dp).padding(20.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(32.dp), MaterialTheme.colorScheme.tertiary)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(detail, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
 }
 
 @Composable

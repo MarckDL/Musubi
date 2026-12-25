@@ -51,8 +51,9 @@ $P ~/.local/share/musubi/pc.p12 watch <ip-del-tv>    # muestra lo que envía el 
 
 ## Seguridad
 
-- Permisos: `INTERNET`, `ACCESS_LOCAL_NETWORK` y `REQUEST_INSTALL_PACKAGES` (para abrir una actualización; Android pide confirmación).
-- Actualizaciones: solo al pulsar el botón, por HTTPS a GitHub. Se comprueba que el APK sea de Musubi y Android exige la misma firma.
+- Infrarrojos: el celular solo emite al tocar un botón; no recibe nada.
+- Permisos: `INTERNET`, `ACCESS_LOCAL_NETWORK`, `TRANSMIT_IR` y `REQUEST_INSTALL_PACKAGES` (para abrir una actualización; Android pide confirmación).
+- Actualizaciones: al abrir la app y al pulsar el botón, por HTTPS a GitHub (no se envían datos del usuario). Se comprueba que el APK sea de Musubi y Android exige la misma firma.
 - La clave privada vive en Android Keystore; del televisor se guarda su certificado y se exige en cada conexión.
 - `allowBackup="false"`; solo la pantalla principal está exportada.
 - El registro de Android solo recibe el tipo de error: ni códigos, ni IP, ni texto escrito.

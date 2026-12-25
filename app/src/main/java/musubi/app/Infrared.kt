@@ -1,0 +1,63 @@
+package musubi.app
+
+import remote.Remotemessage.RemoteDirection
+import remote.Remotemessage.RemoteKeyCode
+
+const val IR_CARRIER_HZ = 38_000
+
+/** NEC timing in microseconds: leader, the bytes least significant bit first, and a closing mark. */
+fun necPattern(vararg bytes: Int): IntArray {
+    val pattern = mutableListOf(9000, 4500)
+    for (byte in bytes) for (bit in 0..7) {
+        pattern += 562
+        pattern += if (byte shr bit and 1 == 1) 1687 else 562
+    }
+    pattern += 562
+    return pattern.toIntArray()
+}
+
+/** A command of the reference TV's remote: NEC with the extended address 00 BF. */
+fun irCommand(command: Int): IntArray = necPattern(0x00, 0xBF, command, command xor 0xFF)
+
+// From the Hisense remotes of Flipper-IRDB (CC0), tried on the reference TV.
+private val irCommands = mapOf(
+    RemoteKeyCode.KEYCODE_POWER to 0x0D,
+    RemoteKeyCode.KEYCODE_TV_INPUT to 0x12,
+    RemoteKeyCode.KEYCODE_MENU to 0x14,
+    RemoteKeyCode.KEYCODE_DPAD_CENTER to 0x15,
+    RemoteKeyCode.KEYCODE_DPAD_UP to 0x16,
+    RemoteKeyCode.KEYCODE_DPAD_DOWN to 0x17,
+    RemoteKeyCode.KEYCODE_DPAD_RIGHT to 0x18,
+    RemoteKeyCode.KEYCODE_DPAD_LEFT to 0x19,
+    RemoteKeyCode.KEYCODE_HOME to 0x20,
+    RemoteKeyCode.KEYCODE_BACK to 0x48,
+    RemoteKeyCode.KEYCODE_VOLUME_UP to 0x44,
+    RemoteKeyCode.KEYCODE_VOLUME_DOWN to 0x43,
+    RemoteKeyCode.KEYCODE_VOLUME_MUTE to 0x0E,
+    RemoteKeyCode.KEYCODE_CHANNEL_UP to 0x4A,
+    RemoteKeyCode.KEYCODE_CHANNEL_DOWN to 0x4B,
+    RemoteKeyCode.KEYCODE_MEDIA_FAST_FORWARD to 0x59,
+)
+
+private const val PERIOD_US = 108_000
+private const val REPEATS = 7
+
+/**
+ * What to emit for a key event, or null when there is nothing to send. Holding is one burst, the
+ * frame and NEC repeat codes for about a second: the emitter has no "until released".
+ */
+fun irPattern(key: RemoteKeyCode, direction: RemoteDirection): IntArray? {
+    val command = irCommands[key] ?: return null
+    if (direction == RemoteDirection.END_LONG) return null
+    val frame = irCommand(command)
+    if (direction != RemoteDirection.START_LONG) return frame
+    val pattern = frame.toMutableList()
+    var spent = frame.sum()
+    repeat(REPEATS) {
+        pattern += PERIOD_US - spent
+        val code = listOf(9000, 2250, 562)
+        pattern += code
+        spent = code.sum()
+    }
+    return pattern.toIntArray()
+}

@@ -45,7 +45,7 @@ internal val tvApps = listOf(
     TvApp("Netflix", "netflix://", "com.netflix.ninja", Color.Black, R.drawable.logo_netflix, Color(0xFFE50914)),
     TvApp("YouTube", "https://www.youtube.com", "com.google.android.youtube.tv", Color.White, R.drawable.logo_youtube, Color(0xFFFF0000)),
     TvApp("Prime Video", "https://app.primevideo.com", "com.amazon.amazonvideo.livingroom", Color(0xFF00648F), R.drawable.logo_primevideo, logoSize = 88),
-    TvApp("Disney+", "https://www.disneyplus.com", "com.disney.disneyplus", Color(0xFF113CCF)),
+    TvApp("Disney+", "https://www.disneyplus.com", "com.disney.disneyplus", Color(0xFF113CCF), R.drawable.logo_disney, logoSize = 84),
     TvApp("Max", "https://play.max.com", "com.wbd.stream", Color.Black, R.drawable.logo_hbomax),
     TvApp("Crunchyroll", "crunchyroll://", "com.crunchyroll.crunchyroid", Color(0xFFF47521), R.drawable.logo_crunchyroll),
     TvApp("Spotify", "https://open.spotify.com", "com.spotify.tv.android", Color(0xFF121212), R.drawable.logo_spotify, Color(0xFF1ED760), confirmed = false),

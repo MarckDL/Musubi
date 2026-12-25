@@ -71,6 +71,9 @@ fun SettingsScreen(
             }
         }
 
+        Text("Color", Modifier.padding(top = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.titleSmall)
+        AccentPicker(settings.accent, settings::chooseAccent)
+
         Section("Apps")
         Text(
             "Marca las que quieras ver y ordénalas con las flechas.",
@@ -85,7 +88,14 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Checkbox(visible, onCheckedChange = null, colors = CheckboxDefaults.colors(checkedColor = Amber, checkmarkColor = OnAmber))
+                    Checkbox(
+                        visible,
+                        onCheckedChange = null,
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = MaterialTheme.colorScheme.primaryContainer,
+                            checkmarkColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        ).copy(checkedBorderColor = MaterialTheme.colorScheme.inversePrimary),
+                    )
                     Text(name)
                 }
                 IconButton({ settings.moveApp(name, -1) }, enabled = index > 0) {
@@ -138,6 +148,10 @@ private fun Toggle(label: String, checked: Boolean, change: (Boolean) -> Unit) =
     Switch(
         checked,
         onCheckedChange = null,
-        colors = SwitchDefaults.colors(checkedTrackColor = Amber, checkedThumbColor = OnAmber),
+        colors = SwitchDefaults.colors(
+            checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
+            checkedThumbColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            checkedBorderColor = MaterialTheme.colorScheme.inversePrimary,
+        ),
     )
 }

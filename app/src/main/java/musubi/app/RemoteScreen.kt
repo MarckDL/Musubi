@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.Surface
@@ -121,8 +122,12 @@ fun RemoteScreen(
             Arrow(RemoteKeyCode.KEYCODE_DPAD_DOWN, "Abajo", Icons.Rounded.KeyboardArrowDown, Alignment.BottomCenter)
             Key(
                 RemoteKeyCode.KEYCODE_DPAD_CENTER, "OK",
-                modifier = Modifier.align(Alignment.Center).size(108.dp), hold = Hold.LONG_PRESS, text = "OK",
-                colors = ButtonDefaults.buttonColors(Amber, OnAmber),
+                modifier = Modifier.align(Alignment.Center).size(108.dp)
+                    .border(2.dp, MaterialTheme.colorScheme.inversePrimary, CircleShape), hold = Hold.LONG_PRESS, text = "OK",
+                colors = ButtonDefaults.buttonColors(
+                    MaterialTheme.colorScheme.primaryContainer,
+                    MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
             )
         }
 

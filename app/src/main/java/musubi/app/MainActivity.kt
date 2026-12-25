@@ -1,6 +1,7 @@
 package musubi.app
 
 import android.Manifest
+import android.app.UiModeManager
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -15,6 +16,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.remember
@@ -37,7 +41,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -92,7 +95,21 @@ class MainActivity : ComponentActivity() {
                 val bars = if (dark) SystemBarStyle.dark(0) else SystemBarStyle.light(0, 0)
                 enableEdgeToEdge(bars, bars)
             }
-            MaterialTheme(colorScheme = if (dark) MusubiDark else MusubiLight, typography = MusubiType) {
+            val accent = vm.settings.accent
+            val colors = remember(accent, dark) { schemeFor(accent, dark) }
+            // Android 12+ remembers this, so the launch screen matches the theme chosen here.
+            LaunchedEffect(vm.settings.theme) {
+                if (Build.VERSION.SDK_INT >= 31) {
+                    getSystemService(UiModeManager::class.java).setApplicationNightMode(
+                        when (vm.settings.theme) {
+                            ThemeChoice.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+                            ThemeChoice.LIGHT -> UiModeManager.MODE_NIGHT_NO
+                            ThemeChoice.DARK -> UiModeManager.MODE_NIGHT_YES
+                        },
+                    )
+                }
+            }
+            MaterialTheme(colorScheme = colors, typography = MusubiType) {
                 Surface(Modifier.fillMaxSize()) { Screen() }
             }
         }
@@ -129,33 +146,26 @@ class MainActivity : ComponentActivity() {
             // Each tab starts at its own top.
             val scroll = remember(tab) { ScrollState(0) }
             Column(
-                Modifier.fillMaxSize().padding(padding).verticalScroll(scroll).padding(16.dp),
+                // A phone-wide column, centred on tablets and in landscape.
+                Modifier.fillMaxSize().padding(padding).verticalScroll(scroll)
+                    .wrapContentWidth().widthIn(max = 480.dp).fillMaxWidth().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (!allowed) {
-                    Title()
-                    Text("Musubi necesita acceso a la red local para encontrar y controlar tu televisor.")
-                    Button({ ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }) { Text("Permitir") }
+                    Permission { ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }
                     return@Column
                 }
                 vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 when {
-                    vm.step == Step.CONNECTING -> {
-                        Title()
-                        Text("Conectando…")
-                        TextButton({ vm.cancel() }) { Text("Cancelar") }
-                    }
-                    vm.step == Step.WAITING_CODE -> Code(vm)
+                    vm.step == Step.CONNECTING -> Connecting(vm::cancel)
+                    vm.step == Step.WAITING_CODE -> Code(vm::submitCode, vm::cancel)
                     vm.paired -> Paired(vm, tab)
-                    else -> Devices(vm)
+                    else -> Devices(vm.found, vm.host, { vm.host = it }, vm::pair)
                 }
             }
         }
     }
-
-    @Composable
-    private fun Title() = Text("Musubi", style = MaterialTheme.typography.headlineMedium)
 
     @Composable
     private fun Paired(vm: RemoteViewModel, tab: Tab) {
@@ -204,27 +214,6 @@ class MainActivity : ComponentActivity() {
                 forget = vm::forget,
             )
         }
-    }
-
-    @Composable
-    private fun Devices(vm: RemoteViewModel) {
-        Title()
-        Text(if (vm.found.isEmpty()) "Buscando televisores…" else "Televisores encontrados")
-        vm.found.forEach { (name, ip) ->
-            Button({ vm.host = ip; vm.pair() }) { Text(name) }
-        }
-        OutlinedTextField(vm.host, { vm.host = it.trim() }, label = { Text("IP manual") }, singleLine = true)
-        Button({ vm.pair() }, enabled = vm.host.isNotEmpty()) { Text("Emparejar") }
-    }
-
-    @Composable
-    private fun Code(vm: RemoteViewModel) {
-        var code by rememberSaveable { mutableStateOf("") }
-        Title()
-        Text("Escribe el código que muestra el televisor")
-        OutlinedTextField(code, { code = it.uppercase().take(6) }, label = { Text("Código") }, singleLine = true)
-        Button({ vm.submitCode(code) }, enabled = code.length == 6) { Text("Emparejar") }
-        TextButton({ vm.cancel() }) { Text("Cancelar") }
     }
 
     private fun status(link: LinkState) = when (link) {

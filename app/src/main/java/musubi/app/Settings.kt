@@ -13,6 +13,8 @@ class Settings(context: Context) {
 
     var theme by mutableStateOf(ThemeChoice.entries.firstOrNull { it.name == prefs.getString("theme", null) } ?: ThemeChoice.DARK)
         private set
+    var accent by mutableStateOf(prefs.getInt("accent", DEFAULT_ACCENT))
+        private set
     var reconnect by mutableStateOf(prefs.getBoolean("reconnect", true))
         private set
     var appOrder by mutableStateOf(arrange(tvApps.map { it.name }, prefs.getString("order", "").orEmpty().split("\n")))
@@ -23,6 +25,11 @@ class Settings(context: Context) {
     fun chooseTheme(value: ThemeChoice) {
         theme = value
         prefs.edit().putString("theme", value.name).apply()
+    }
+
+    fun chooseAccent(value: Int) {
+        accent = value
+        prefs.edit().putInt("accent", value).apply()
     }
 
     fun setReconnectEnabled(value: Boolean) {

@@ -73,3 +73,5 @@ Para el caso 13: las referencias difieren en la posición del cursor (`len` en P
 | Reconexión automática desactivada | Un solo intento y botón «Reconectar ahora» | cubierto por pruebas; sin probar en el televisor |
 | Olvidar televisor | Pide confirmación | implementado, sin probar |
 | Letra grande y TalkBack | Todo usable | sin probar |
+| Elegir color (muestras y barra de tono) | Cambia toda la app y se conserva | muestras probadas en el celular (2026-12-25); barra sin probar |
+| Sacar color de una imagen | Ofrece los colores de la foto | cálculo cubierto por pruebas; selector de fotos sin probar |

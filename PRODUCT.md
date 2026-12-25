@@ -20,4 +20,4 @@ Android TV Remote Protocol v2. Personal use. The interface is in Spanish.
 
 ## Brand Commitments
 
-Name: Musubi (knot). Chosen by the user on 2026-12-25: an elegant yellow (amber (yellow leaning to orange) over warm black), replacing indigo and coral; direction wheel with volume and channel bars.
+Name: Musubi (knot). Direction wheel with volume and channel bars. The accent color is chosen by the user in settings; amber is the default.

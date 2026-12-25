@@ -53,7 +53,7 @@ fun TouchpadScreen(enabled: Boolean, send: (RemoteKeyCode) -> Unit) {
         shape = MaterialTheme.shapes.extraLarge,
     ) {
         Column(verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Rounded.TouchApp, null, Modifier.size(56.dp), Amber)
+            Icon(Icons.Rounded.TouchApp, null, Modifier.size(56.dp), MaterialTheme.colorScheme.tertiary)
             Text("Desliza para moverte · toca para OK", Modifier.padding(top = 12.dp))
         }
     }

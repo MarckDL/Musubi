@@ -76,7 +76,9 @@ Para el caso 13: las referencias difieren en la posición del cursor (`len` en P
 | TalkBack | Todo usable | sin probar |
 | APK release | Conecta y se ve igual que debug | probada en el celular (2026-12-25): conecta, muestra estado y volumen; emparejar con release sin probar |
 | Logo de Disney+ | Se ve en su tarjeta | probada en el celular (2026-12-25) |
-| Buscar actualizaciones | Dice si hay versión nueva | probada en el celular (2026-12-25) sin versiones publicadas; descargar e instalar sin probar |
+| Actualizar desde la app | Busca, descarga e instala | probada en el celular (2026-12-25): el usuario actualizó y quedó en 0.2 |
+| Modal de novedades tras actualizar | Sale una vez; no en instalación nueva | probada con copia temporal (2026-12-25): no sale al instalar, sale al actualizar y no vuelve; falló en un primer intento sin causa hallada. Falta con la actualización real a 0.3 |
+| Pantallas de emparejamiento | Legibles | vista la de búsqueda en el celular (2026-12-25) |
 | Instalar en otro celular y emparejar con release | Controla el televisor | sin probar |
 | Elegir color (muestras y barra de tono) | Cambia toda la app y se conserva | muestras probadas en el celular (2026-12-25); barra sin probar |
 | Sacar color de una imagen | Ofrece los colores de la foto | cálculo cubierto por pruebas; selector de fotos sin probar |

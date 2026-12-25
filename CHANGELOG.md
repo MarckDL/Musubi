@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.3 (2026-12-25)
+
+- Al abrir la app tras actualizar, un aviso muestra las novedades de la versión.
+
 ## 0.2 (2026-12-25)
 
 - Ajustes > Actualizaciones: busca, descarga e instala la última versión publicada en GitHub.

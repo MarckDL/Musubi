@@ -22,7 +22,8 @@ campos de protobuf, que se leen por reflexión.
 
 La app busca la última versión publicada en GitHub Releases y toma el primer `.apk` adjunto.
 
-1. Subir `versionCode` y `versionName` en `app/build.gradle.kts`.
+1. Subir `versionCode` y `versionName` en `app/build.gradle.kts`, y escribir sus novedades en `NEWS`
+   (`WhatsNew.kt`); una prueba falla si faltan.
 2. `./gradlew :app:assembleRelease`, con pruebas en verde.
 3. Hacer commit y subirlo.
 4. Copiar el APK como `Musubi-X.Y.apk` y publicarlo:

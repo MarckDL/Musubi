@@ -111,6 +111,7 @@ class MainActivity : ComponentActivity() {
             }
             MaterialTheme(colorScheme = colors, typography = MusubiType) {
                 Surface(Modifier.fillMaxSize()) { Screen() }
+                WhatsNew()
             }
         }
     }

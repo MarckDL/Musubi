@@ -15,6 +15,6 @@ Corregido ahora: tema claro neutro, color elegible con texto legible (cubierto p
 Corregido después (compila y pasa pruebas; sin ver en el celular): pantallas de emparejamiento, arranque según el tema y contorno de OK, interruptores y casillas.
 
 Pendiente:
-1. Probar letra grande y TalkBack: botones y barras tienen tamaño fijo.
+1. Probar TalkBack (la letra grande ya se probó: usable, Control requiere desplazar).
 2. Distribución propia para horizontal.
 3. Textos fijos en el código, sin `strings.xml`.

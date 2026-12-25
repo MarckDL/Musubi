@@ -10,8 +10,17 @@ android {
         applicationId = "musubi.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = 2
+        versionName = "0.2"
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Personal use: the debug key, so it installs over the debug build and keeps the pairing.
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
     buildFeatures { compose = true }
     compileOptions {
@@ -22,6 +31,8 @@ android {
 
 dependencies {
     testImplementation("junit:junit:4.13.2")
+    // Android ships org.json; plain JVM tests need their own copy.
+    testImplementation("org.json:json:20240303")
     implementation(project(":protocol"))
     implementation(platform("androidx.compose:compose-bom:2026.08.00"))
     implementation("androidx.compose.material3:material3")

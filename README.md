@@ -1,23 +1,62 @@
 # Musubi
 
 Control remoto Android para un televisor Hisense con Android TV, por la red local.
-Estado: funciones adicionales (Fase 4): control, atajos a apps, teclado y touchpad. Pruebas y resultados en `docs/TESTING.md`.
+Personal, para casa. Fases 0 a 6 del plan programadas; qué está probado en el televisor se dice abajo.
+
+## Instalar y conectar
+
+1. Celular y televisor en la misma red Wi-Fi, con el televisor encendido.
+2. Instalar la app (ver abajo) y aceptar el permiso de red local si lo pide.
+3. Tocar el televisor encontrado (o escribir su IP) y escribir el código de 6 caracteres que muestra.
+
+No necesita ADB, opciones de desarrollador ni instalar nada en el televisor.
+
+## Instalar el APK en otro celular
+
+Android 8 o superior (no sirve en iPhone).
+
+1. Abrir el archivo `Musubi-x.y.apk` en el celular.
+2. Permitir «instalar apps desconocidas» a la app desde la que se abre. Si Play Protect avisa, elegir instalar de todos modos.
+3. Abrir Musubi en la misma red Wi-Fi que el televisor y emparejar.
+
+Para actualizar: **Ajustes > Actualizaciones > Buscar actualizaciones**. La primera vez, Android pide permitir
+que Musubi instale apps.
+
+## Funciones
+
+Televisor de referencia: Hisense «SmartTV 4K FFM», Android TV 12.
+
+| Función | Estado |
+|---|---|
+| Emparejar y reconectar sin código | probada |
+| Flechas, OK, Inicio, volumen, silencio, mantener pulsado | probada |
+| Velocidad 2× | probada (depende de la app) |
+| Teclado, edición de texto, búsqueda en YouTube | probada |
+| Touchpad | probada |
+| Entradas: Inicio, TV, HDMI 1–3, AV, AirPlay | probada |
+| Atajos a apps | probados Max y Crunchyroll; Netflix, YouTube, Prime y Disney+ sin reporte; Spotify no instalado |
+| Ajustes, colores y tema | vistos en parte en el celular |
+| Encendido, canales, Atrás | sin probar |
+| Televisor apagado o con otra IP | programada, sin probar en el televisor |
+| Panel de entradas del televisor y unidad USB | no soportadas |
+
+Detalle en `docs/TESTING.md`.
+
+## Limitaciones conocidas
+
+- El servicio remoto del televisor descarta las teclas de entrada: no se puede abrir su panel de entradas ni la USB.
+- Los identificadores de HDMI, AV y AirPlay se leyeron de este televisor; en otro modelo pueden no funcionar.
+- El protocolo no dice qué apps están instaladas ni si un enlace falló.
+- Las apps con teclado propio (YouTube) no reciben texto; para YouTube está la búsqueda directa.
+- El protocolo no es una API pública de Google: una actualización del televisor puede romperlo.
+- Hecha para un televisor y un celular en vertical.
 
 Requisitos: JDK 17 y Android SDK 37.
 
 ```sh
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk
-./gradlew :protocol:test                 # pruebas sin televisor
-./gradlew :app:installDebug              # instalar en el celular conectado
+./gradlew :protocol:test :app:testDebugUnitTest   # pruebas sin televisor
+./gradlew :app:installDebug                       # instalar en el celular conectado
 ```
 
-Desde el PC, sin celular (el keystore queda fuera del repositorio):
-
-```sh
-keytool -genkeypair -alias client -keyalg RSA -keysize 2048 -dname CN=atvremote \
-  -validity 3650 -keystore ~/.local/share/musubi/pc.p12 -storetype PKCS12 -storepass musubi
-./gradlew :protocol:installDist
-P=protocol/build/install/protocol/bin/protocol
-$P ~/.local/share/musubi/pc.p12 pair <ip-del-tv>
-$P ~/.local/share/musubi/pc.p12 key <ip-del-tv> HOME DPAD_RIGHT
-```
+Desarrollo, APK release y herramienta de PC: `docs/DEVELOPMENT.md`. Cambios: `CHANGELOG.md`.

@@ -68,10 +68,6 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     private var pairingJob: Job? = null
     private var tvCert: X509Certificate? = null
 
-    init {
-        viewModelScope.launch { link.collect { Log.i("Musubi", "Estado: " + it.toString().substringBefore(", fieldText=")) } }
-    }
-
     private val nsd = app.getSystemService(NsdManager::class.java)
     private var discovery: NsdManager.DiscoveryListener? = null
 
@@ -226,7 +222,8 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun fail(e: Exception) {
-        Log.w("Musubi", e.javaClass.simpleName + ": " + e.message)
+        // Only the type: messages can carry the TV address.
+        Log.w("Musubi", e.javaClass.simpleName)
         error = e.message ?: e.javaClass.simpleName
     }
 

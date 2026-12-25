@@ -72,6 +72,11 @@ Para el caso 13: las referencias difieren en la posición del cursor (`len` en P
 | Ocultar y ordenar apps | La pestaña Apps lo respeta y se conserva al reabrir | orden cubierto por pruebas; sin probar en el celular |
 | Reconexión automática desactivada | Un solo intento y botón «Reconectar ahora» | cubierto por pruebas; sin probar en el televisor |
 | Olvidar televisor | Pide confirmación | implementado, sin probar |
-| Letra grande y TalkBack | Todo usable | sin probar |
+| Letra grande (1,3) | Todo usable | probada en el celular (2026-12-25): se lee bien; Control requiere desplazar |
+| TalkBack | Todo usable | sin probar |
+| APK release | Conecta y se ve igual que debug | probada en el celular (2026-12-25): conecta, muestra estado y volumen; emparejar con release sin probar |
+| Logo de Disney+ | Se ve en su tarjeta | probada en el celular (2026-12-25) |
+| Buscar actualizaciones | Dice si hay versión nueva | probada en el celular (2026-12-25) sin versiones publicadas; descargar e instalar sin probar |
+| Instalar en otro celular y emparejar con release | Controla el televisor | sin probar |
 | Elegir color (muestras y barra de tono) | Cambia toda la app y se conserva | muestras probadas en el celular (2026-12-25); barra sin probar |
 | Sacar color de una imagen | Ofrece los colores de la foto | cálculo cubierto por pruebas; selector de fotos sin probar |

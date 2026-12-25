@@ -107,6 +107,9 @@ fun SettingsScreen(
             }
         }
 
+        Section("Actualizaciones")
+        UpdateSection()
+
         HorizontalDivider(Modifier.padding(vertical = 16.dp))
         if (disconnect != null) OutlinedButton(disconnect, Modifier.fillMaxWidth()) { Text("Desconectar") }
         TextButton({ confirming = true }, Modifier.fillMaxWidth()) {

@@ -3,4 +3,5 @@
     <style name="Theme.Musubi" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@android:color/white</item>
     </style>
+    <color name="launch_dark">#111110</color>
 </resources>

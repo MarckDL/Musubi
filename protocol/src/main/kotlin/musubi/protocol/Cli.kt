@@ -6,11 +6,12 @@ import java.security.KeyStore
 import java.security.cert.X509Certificate
 import java.security.interfaces.RSAPublicKey
 import javax.net.ssl.KeyManagerFactory
+import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
 // Desktop harness for a real TV. The keystore holds a throwaway identity and lives outside the repo.
 private val PASSWORD = "musubi".toCharArray()
-private const val USAGE = "uso: <keystore.p12> pair <ip> | <keystore.p12> key <ip> DPAD_DOWN..."
+private const val USAGE = "uso: <keystore.p12> pair <ip> | <keystore.p12> key <ip> DPAD_DOWN... | <keystore.p12> watch <ip>"
 
 fun main(args: Array<String>) {
     if (args.size < 3) {
@@ -47,6 +48,29 @@ fun main(args: Array<String>) {
                     session.sendKey(RemoteKeyCode.valueOf("KEYCODE_$name"))
                     println("Enviada $name")
                     Thread.sleep(700)
+                }
+            }
+        }
+        // Diagnostics: prints what the TV says and takes "text ...", "key DEL" or "app <link>" lines.
+        "watch" -> {
+            val tv = store.getCertificate("tv") as X509Certificate? ?: error("Primero hay que emparejar")
+            connectTls(host, REMOTE_PORT, keys, tv).use { socket ->
+                val session = RemoteSession(socket.inputStream, socket.outputStream)
+                thread(isDaemon = true) {
+                    while (true) {
+                        val message = session.handleNext()
+                        if (!message.hasRemotePingRequest()) println("<< $message")
+                    }
+                }
+                while (true) {
+                    val line = readlnOrNull() ?: break
+                    val (verb, value) = line.split(" ", limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+                    when (verb) {
+                        "text" -> session.sendText(value)
+                        "key" -> session.sendKey(RemoteKeyCode.valueOf("KEYCODE_$value"))
+                        "app" -> session.launchApp(value)
+                    }
+                    println(">> $line")
                 }
             }
         }

@@ -49,7 +49,7 @@ Estado de cada prueba en TESTING.md.
 | Play/pausa, stop, siguiente, canal | Teclas estándar; cada app decide si responde |
 | Power | `KEYCODE_POWER`. Para encender, el TV debe mantener Wi-Fi en reposo. Probar |
 | Selección de entrada | `KEYCODE_TV_INPUT`; depende del firmware |
-| Teclado | Vía IME. Puede mostrar "usa el teclado del móvil"; poder desactivar IME |
+| Teclado | Vía IME, activado desde la Fase 4. Puede mostrar "usa el teclado del móvil"; falta una opción para desactivarlo. Solo en campos de texto de Android: YouTube dibuja su propio teclado y no recibe texto ni teclas de letras |
 | Atajos a apps | Solo por deep link |
 | **Listar apps instaladas** | **No soportado** por el protocolo (contradice §6.3 del plan) |
 | Saber si un atajo falló | No hay respuesta de error fiable; solo observar la app en primer plano |

@@ -28,8 +28,8 @@ Estados: pendiente, implementada, probada, no soportada. Al probar, anotar firmw
 | 9 | Power en reposo | Enciende (puede no soportarse) | pendiente |
 | 10 | Keystore + TLS 1.3 en el móvil | Handshake correcto | probada en el celular (Android 16): conecta |
 | 11 | Funciones que declara el TV | Registrar el valor de `remote_configure` | probada: 639 (ping, teclas, IME, voz, power, volumen, apps, y el bit 16 sin identificar) |
-| 12 | Deep links (7 apps) | Abre cada app | pendiente |
-| 13 | Texto con `ñ`, tildes, emoji | Se escribe igual | pendiente |
+| 12 | Deep links (7 apps) | Abre cada app | 2026-12-25: Max abre; Crunchyroll no; Spotify no instalado; el resto sin reporte |
+| 13 | Texto con `ñ`, tildes, emoji | Se escribe igual | 2026-12-25 desde el PC: funciona (añade texto, ñ correcta) en la búsqueda de Google TV; **no** en YouTube, que usa teclado propio. Desde el celular: escribe en el buscador de Google TV |
 
 Para el caso 13: las referencias difieren en la posición del cursor (`len` en Python,
 `len-1` en el proyecto Kotlin); empezar por la de Python.
@@ -42,6 +42,13 @@ Para el caso 13: las referencias difieren en la posición del cursor (`len` en P
 | 17 | Mantener flechas, volumen y canales | Repite y se detiene al soltar | probada en el celular (2026-12-24), según el usuario |
 | 18 | Mantener OK | Menú contextual | probada en el celular (2026-12-24), según el usuario |
 | 19 | Latencia y pulsaciones rápidas | Responde sin cortarse | pendiente |
+
+| 21 | Borrar y Enter desde el teclado | Actúan en el campo del TV | implementada, sin probar |
+| 22 | Touchpad: deslizar y tocar | Mueve y confirma | implementada, sin probar |
+| 23 | IME activo al escribir en el TV con el control físico | El TV no cambia su teclado | pendiente |
+
+| 24 | Editar el texto que ya está en el campo | El celular y la tele muestran lo mismo | probada en el celular (2026-12-25), según el usuario |
+| 25 | Buscar en YouTube desde el teclado | Abre los resultados | probada en el celular (2026-12-25), según el usuario |
 
 ## Riesgos
 

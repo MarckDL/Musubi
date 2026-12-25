@@ -6,6 +6,7 @@ import java.math.BigInteger
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.interfaces.RSAPublicKey
+import java.util.UUID
 import javax.net.ssl.KeyManager
 import javax.net.ssl.KeyManagerFactory
 import javax.security.auth.x500.X500Principal
@@ -24,7 +25,8 @@ class Identity {
                 KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
             )
                 .setKeySize(2048)
-                .setCertificateSubject(X500Principal("CN=atvremote"))
+                // A distinct name per install: the TV drops an earlier pairing with the same name.
+                .setCertificateSubject(X500Principal("CN=musubi-${UUID.randomUUID()}"))
                 .setCertificateSerialNumber(BigInteger.valueOf(1000))
                 .setDigests(
                     KeyProperties.DIGEST_NONE, KeyProperties.DIGEST_SHA256,

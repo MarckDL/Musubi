@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import musubi.protocol.Failure
 import musubi.protocol.LinkState
+import remote.Remotemessage.RemoteDirection
 
 private enum class Tab(val title: String, val icon: ImageVector) {
     CONTROL("Control", Icons.Filled.SettingsRemote),
@@ -155,8 +156,20 @@ class MainActivity : ComponentActivity() {
             Button({ vm.reconnect() }) { Text("Reconectar ahora") }
         }
         when (tab) {
-            Tab.CONTROL -> RemoteScreen(link, vm::send)
-            Tab.APPS, Tab.TOUCHPAD -> Text("Llega en la siguiente fase.")
+            Tab.CONTROL -> {
+                var typing by rememberSaveable { mutableStateOf(false) }
+                RemoteScreen(link, openKeyboard = { typing = true }, vm::send)
+                if (typing) {
+                    KeyboardDialog(
+                        field = (link as? LinkState.Connected)?.fieldText,
+                        editText = vm::editText,
+                        searchYouTube = vm::searchYouTube,
+                        sendKey = { vm.send(it, RemoteDirection.SHORT) },
+                    ) { typing = false }
+                }
+            }
+            Tab.APPS -> AppsScreen(link, vm::launchApp)
+            Tab.TOUCHPAD -> TouchpadScreen(link is LinkState.Connected) { vm.send(it, RemoteDirection.SHORT) }
             Tab.SETTINGS -> {
                 if (link != LinkState.Stopped) TextButton({ vm.disconnect() }) { Text("Desconectar") }
                 TextButton({ vm.forget() }) { Text("Olvidar televisor") }

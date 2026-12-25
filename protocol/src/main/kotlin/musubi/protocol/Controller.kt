@@ -1,5 +1,6 @@
 package musubi.protocol
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import remote.Remotemessage.RemoteDirection
 import remote.Remotemessage.RemoteKeyCode
 import java.io.Closeable
@@ -32,7 +34,7 @@ enum class Failure { UNREACHABLE, CONNECTION_LOST, NOT_PAIRED, WRONG_TV, PROTOCO
 sealed interface LinkState {
     data object Stopped : LinkState
     data object Connecting : LinkState
-    data class Connected(val isOn: Boolean, val volume: Volume?) : LinkState
+    data class Connected(val isOn: Boolean, val volume: Volume?, val currentApp: String = "", val fieldText: String? = null) : LinkState
     data class Waiting(val failure: Failure) : LinkState
     data class Failed(val failure: Failure) : LinkState
 }
@@ -55,6 +57,8 @@ fun classify(error: Throwable): Failure {
 
 private const val FIRST_RETRY_MS = 1_000L
 private const val MAX_RETRY_MS = 30_000L
+private const val DELETE_EVERY_MS = 20L
+private const val ECHO_WAIT_MS = 1_000L
 
 /**
  * Keeps a control session alive: connects, publishes what the TV reports and retries with
@@ -97,6 +101,31 @@ class RemoteController(
 
     fun launchApp(link: String) = write { it.launchApp(link) }
 
+    fun sendText(text: String) = write { it.sendText(text) }
+
+    /** Makes the TV field read [text]; without a known field it just types it. */
+    fun editText(text: String) {
+        val current = session ?: return
+        val currentLink = link ?: return
+        scope.launch(writes) {
+            runCatching {
+                val edit = textEdit(current.fieldText.orEmpty(), text)
+                repeat(edit.deletes) {
+                    current.sendKey(RemoteKeyCode.KEYCODE_DEL)
+                    delay(DELETE_EVERY_MS)
+                }
+                // The insert must carry the counter the TV reports after the deletes.
+                if (edit.deletes > 0) withTimeoutOrNull(ECHO_WAIT_MS) {
+                    while (current.fieldText != edit.kept) delay(DELETE_EVERY_MS)
+                }
+                current.sendText(edit.insert)
+            }.onFailure {
+                if (it is CancellationException) throw it
+                runCatching { currentLink.close() }
+            }
+        }
+    }
+
     private fun write(action: (RemoteSession) -> Unit) {
         val current = session ?: return
         val currentLink = link ?: return
@@ -137,7 +166,7 @@ class RemoteController(
             session = remote
             onConnected()
             while (true) {
-                publish(LinkState.Connected(remote.isOn, remote.volume))
+                publish(LinkState.Connected(remote.isOn, remote.volume, remote.currentApp, remote.fieldText))
                 remote.handleNext()
             }
         } finally {

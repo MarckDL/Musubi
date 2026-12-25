@@ -1,7 +1,7 @@
 # Musubi
 
 Control remoto Android para un televisor Hisense con Android TV, por la red local.
-Estado: control principal (Fase 3): D-pad, volumen, reproducción, canales y reconexión. Pruebas y resultados en `docs/TESTING.md`.
+Estado: funciones adicionales (Fase 4): control, atajos a apps, teclado y touchpad. Pruebas y resultados en `docs/TESTING.md`.
 
 Requisitos: JDK 17 y Android SDK 37.
 

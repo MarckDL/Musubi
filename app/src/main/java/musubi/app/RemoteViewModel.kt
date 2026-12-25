@@ -1,6 +1,7 @@
 package musubi.app
 
 import android.app.Application
+import android.net.Uri
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.util.Base64
@@ -57,7 +58,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     private var tvCert: X509Certificate? = null
 
     init {
-        viewModelScope.launch { link.collect { Log.i("Musubi", "Estado: $it") } }
+        viewModelScope.launch { link.collect { Log.i("Musubi", "Estado: " + it.toString().substringBefore(", fieldText=")) } }
     }
 
     private val nsd = app.getSystemService(NsdManager::class.java)
@@ -125,6 +126,13 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     fun disconnect() = controller.stop()
 
     fun send(key: RemoteKeyCode, direction: RemoteDirection) = controller.sendKey(key, direction)
+
+    fun launchApp(link: String) = controller.launchApp(link)
+
+    fun editText(text: String) = controller.editText(text)
+
+    fun searchYouTube(query: String) =
+        controller.launchApp("https://www.youtube.com/results?search_query=" + Uri.encode(query))
 
     fun pair() {
         cancel()

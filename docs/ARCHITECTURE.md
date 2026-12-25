@@ -10,7 +10,7 @@ Uso personal en casa. Propuestas hasta que la prueba de concepto las confirme.
 
 La UI habla con `RemoteController` (`:protocol`): publica `LinkState`, envía teclas y deep links
 y reconecta con espera creciente (1 a 30 s). No reintenta si el TV ya no reconoce el celular o si
-el certificado es otro. La app lo detiene al pasar a segundo plano. El texto llega en la Fase 4.
+el certificado es otro. La app lo detiene al pasar a segundo plano. Con IME activo también envía texto y conoce la app en pantalla.
 Esa interfaz basta para añadir otros fabricantes después. No se crean todavía las capas
 `domain/`, casos de uso ni inyección de dependencias que sugiere el plan: con un solo
 protocolo estarían vacías.

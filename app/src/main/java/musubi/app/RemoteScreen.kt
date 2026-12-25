@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Input
+import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
@@ -52,7 +53,7 @@ import remote.Remotemessage.RemoteKeyCode
 private enum class Hold { NONE, REPEAT, LONG_PRESS }
 
 @Composable
-fun RemoteScreen(link: LinkState, send: (RemoteKeyCode, RemoteDirection) -> Unit) {
+fun RemoteScreen(link: LinkState, openKeyboard: () -> Unit, send: (RemoteKeyCode, RemoteDirection) -> Unit) {
     val connected = link as? LinkState.Connected
 
     @Composable
@@ -96,7 +97,12 @@ fun RemoteScreen(link: LinkState, send: (RemoteKeyCode, RemoteDirection) -> Unit
             Key(RemoteKeyCode.KEYCODE_CHANNEL_UP, "Canal siguiente", hold = Hold.REPEAT)
         }
         // OK already pauses and resumes; arrows seek. On this TV fast-forward plays at 2x.
-        Key(RemoteKeyCode.KEYCODE_MEDIA_FAST_FORWARD, "Velocidad 2×")
+        Spread {
+            Key(RemoteKeyCode.KEYCODE_MEDIA_FAST_FORWARD, "Velocidad 2×")
+            FilledTonalButton(
+                openKeyboard, Modifier.size(64.dp), connected != null, CircleShape, contentPadding = PaddingValues(0.dp),
+            ) { Icon(Icons.Filled.Keyboard, "Teclado", Modifier.size(28.dp)) }
+        }
     }
 }
 

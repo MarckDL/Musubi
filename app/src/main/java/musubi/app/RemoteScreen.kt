@@ -29,6 +29,10 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,7 +57,12 @@ import remote.Remotemessage.RemoteKeyCode
 private enum class Hold { NONE, REPEAT, LONG_PRESS }
 
 @Composable
-fun RemoteScreen(link: LinkState, openKeyboard: () -> Unit, send: (RemoteKeyCode, RemoteDirection) -> Unit) {
+fun RemoteScreen(
+    link: LinkState,
+    openKeyboard: () -> Unit,
+    launch: (String) -> Unit,
+    send: (RemoteKeyCode, RemoteDirection) -> Unit,
+) {
     val connected = link as? LinkState.Connected
 
     @Composable
@@ -74,7 +83,7 @@ fun RemoteScreen(link: LinkState, openKeyboard: () -> Unit, send: (RemoteKeyCode
         Spread {
             Key(RemoteKeyCode.KEYCODE_POWER, "Encender o apagar", Icons.Filled.PowerSettingsNew)
             Text(volumeText(connected), style = MaterialTheme.typography.titleMedium)
-            Key(RemoteKeyCode.KEYCODE_TV_INPUT, "Cambiar entrada", Icons.Filled.Input)
+            InputMenu(connected != null, launch) { send(it, RemoteDirection.SHORT) }
         }
 
         Key(RemoteKeyCode.KEYCODE_DPAD_UP, "Arriba", Icons.Filled.KeyboardArrowUp, Hold.REPEAT, 76.dp)
@@ -102,6 +111,44 @@ fun RemoteScreen(link: LinkState, openKeyboard: () -> Unit, send: (RemoteKeyCode
             FilledTonalButton(
                 openKeyboard, Modifier.size(64.dp), connected != null, CircleShape, contentPadding = PaddingValues(0.dp),
             ) { Icon(Icons.Filled.Keyboard, "Teclado", Modifier.size(28.dp)) }
+        }
+    }
+}
+
+// The TV's remote service drops the input key codes and its input panel cannot be opened from the
+// network, so this lists its inputs by id (read from this TV) and opens their passthrough URI.
+private fun passthrough(inputId: String) = "content://android.media.tv/passthrough/" + inputId.replace("/", "%2F")
+
+private const val VT = "com.vt.source.external/.hdmi.HdmiTvInputService/HW"
+
+private val inputs = listOf(
+    "HDMI 1" to passthrough(VT + "2"),
+    "HDMI 2" to passthrough(VT + "3"),
+    "HDMI 3" to passthrough(VT + "4"),
+    "AV" to passthrough("com.vt.source.external/.composite.CompositeTvInputService/HW5"),
+    "AirPlay" to passthrough("com.mediatek.AirplayAPK/.AirPlayTvInputService"),
+)
+
+@Composable
+private fun InputMenu(enabled: Boolean, launch: (String) -> Unit, sendKey: (RemoteKeyCode) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        FilledTonalButton(
+            { open = true }, Modifier.size(64.dp), enabled, CircleShape, contentPadding = PaddingValues(0.dp),
+        ) { Icon(Icons.Filled.Input, "Cambiar entrada", Modifier.size(28.dp)) }
+        DropdownMenu(open, { open = false }) {
+            @Composable
+            fun Option(name: String, choose: () -> Unit) = DropdownMenuItem(
+                { Text(name) },
+                {
+                    open = false
+                    choose()
+                },
+            )
+            Option("Inicio de Google TV") { sendKey(RemoteKeyCode.KEYCODE_HOME) }
+            // Android's standard channel list URI; the TV key is dropped like the input keys.
+            Option("TV (canales)") { launch("content://android.media.tv/channel") }
+            inputs.forEach { (name, link) -> Option(name) { launch(link) } }
         }
     }
 }

@@ -158,7 +158,7 @@ class MainActivity : ComponentActivity() {
         when (tab) {
             Tab.CONTROL -> {
                 var typing by rememberSaveable { mutableStateOf(false) }
-                RemoteScreen(link, openKeyboard = { typing = true }, vm::send)
+                RemoteScreen(link, openKeyboard = { typing = true }, launch = vm::launchApp, send = vm::send)
                 if (typing) {
                     KeyboardDialog(
                         field = (link as? LinkState.Connected)?.fieldText,

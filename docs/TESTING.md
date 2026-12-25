@@ -28,7 +28,7 @@ Estados: pendiente, implementada, probada, no soportada. Al probar, anotar firmw
 | 9 | Power en reposo | Enciende (puede no soportarse) | pendiente |
 | 10 | Keystore + TLS 1.3 en el móvil | Handshake correcto | probada en el celular (Android 16): conecta |
 | 11 | Funciones que declara el TV | Registrar el valor de `remote_configure` | probada: 639 (ping, teclas, IME, voz, power, volumen, apps, y el bit 16 sin identificar) |
-| 12 | Deep links (7 apps) | Abre cada app | 2026-12-25: Max abre; Crunchyroll no; Spotify no instalado; el resto sin reporte |
+| 12 | Deep links (7 apps) | Abre cada app | 2026-12-25: Max abre; Crunchyroll abre con `crunchyroll://`; Spotify no instalado; el resto sin reporte |
 | 13 | Texto con `ñ`, tildes, emoji | Se escribe igual | 2026-12-25 desde el PC: funciona (añade texto, ñ correcta) en la búsqueda de Google TV; **no** en YouTube, que usa teclado propio. Desde el celular: escribe en el buscador de Google TV |
 
 Para el caso 13: las referencias difieren en la posición del cursor (`len` en Python,
@@ -38,7 +38,10 @@ Para el caso 13: las referencias difieren en la posición del cursor (`len` en P
 | 15 | El TV cambia de IP | La app lo sigue por mDNS | implementada, sin probar |
 
 | 16 | Botón 2× (avance rápido) | Reproduce a 2× | el usuario lo vio en un video por USB (2026-12-24); depende de la app |
-| 20 | Power, entrada, canales | Cada botón actúa | implementada, sin probar |
+| 20 | Power, canales | Cada botón actúa | implementada, sin probar |
+| 26 | Menú de entradas: Inicio, TV, HDMI 1–3, AV, AirPlay | Cambia de entrada | probado (2026-12-25): Inicio, HDMI 1–3, AV y AirPlay funcionan; TV con `KEYCODE_TV` no. Con la URI de canales abre (confirmado por el usuario) |
+| 27 | Abrir el panel de entradas del TV | Aparece el panel | no soportada: el servicio remoto descarta `TV_INPUT` y el panel no tiene enlace |
+| 28 | Abrir la unidad USB | Abre el explorador | no soportada: `com.vt.tv.mediacenter` no tiene enlace y `market://launch` falla |
 | 17 | Mantener flechas, volumen y canales | Repite y se detiene al soltar | probada en el celular (2026-12-24), según el usuario |
 | 18 | Mantener OK | Menú contextual | probada en el celular (2026-12-24), según el usuario |
 | 19 | Latencia y pulsaciones rápidas | Responde sin cortarse | pendiente |

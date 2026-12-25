@@ -48,7 +48,7 @@ Estado de cada prueba en TESTING.md.
 | D-pad, OK, Home, Back, volumen, mute | Teclas estándar; riesgo bajo |
 | Play/pausa, stop, siguiente, canal | Teclas estándar; cada app decide si responde |
 | Power | `KEYCODE_POWER`. Para encender, el TV debe mantener Wi-Fi en reposo. Probar |
-| Selección de entrada | `KEYCODE_TV_INPUT`; depende del firmware |
+| Selección de entrada | El panel del TV no se puede abrir: el servicio descarta `TV_INPUT`, `STB_INPUT`, `AVR_INPUT` y `TV_INPUT_HDMI_1`. Se abre cada entrada con `content://android.media.tv/passthrough/<id>` |
 | Teclado | Vía IME, activado desde la Fase 4. Puede mostrar "usa el teclado del móvil"; falta una opción para desactivarlo. Solo en campos de texto de Android: YouTube dibuja su propio teclado y no recibe texto ni teclas de letras |
 | Atajos a apps | Solo por deep link |
 | **Listar apps instaladas** | **No soportado** por el protocolo (contradice §6.3 del plan) |

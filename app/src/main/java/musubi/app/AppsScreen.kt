@@ -22,7 +22,7 @@ private val apps = listOf(
     TvApp("Prime Video", "https://app.primevideo.com", "com.amazon.amazonvideo.livingroom"),
     TvApp("Disney+", "https://www.disneyplus.com", "com.disney.disneyplus"),
     TvApp("Max", "https://play.max.com", "com.wbd.stream"),
-    TvApp("Crunchyroll", "https://www.crunchyroll.com", "com.crunchyroll.crunchyroid", confirmed = false),
+    TvApp("Crunchyroll", "crunchyroll://", "com.crunchyroll.crunchyroid"),
     TvApp("Spotify", "https://open.spotify.com", "com.spotify.tv.android", confirmed = false),
 )
 

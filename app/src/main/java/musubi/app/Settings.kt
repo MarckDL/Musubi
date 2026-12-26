@@ -24,6 +24,15 @@ class Settings(context: Context) {
         prefs.edit().putBoolean("youTubeSearch", value).apply()
     }
 
+    /** Volume as a strip to slide on, in place of the two buttons. */
+    var volumeScroll by mutableStateOf(prefs.getBoolean("volumeScroll", false))
+        private set
+
+    fun chooseVolumeScroll(value: Boolean) {
+        volumeScroll = value
+        prefs.edit().putBoolean("volumeScroll", value).apply()
+    }
+
     var reconnect by mutableStateOf(prefs.getBoolean("reconnect", true))
         private set
     var appOrder by mutableStateOf(arrange(tvApps.map { it.name }, prefs.getString("order", "").orEmpty().split("\n").map(::renamed)))

@@ -273,6 +273,7 @@ class MainActivity : ComponentActivity() {
                     openKeyboard = { typing = true },
                     launch = vm::launchApp,
                     send = vm::send,
+                    volumeScroll = vm.settings.volumeScroll,
                     webOs = lg,
                     canWake = vm.canWake,
                     // webOS has no known way to receive voice.
@@ -310,7 +311,14 @@ class MainActivity : ComponentActivity() {
         val brand = vm.current?.brand ?: return
         if (tab != Tab.SETTINGS) TvPill(vm, "Infrarrojos · apunta al televisor", MaterialTheme.colorScheme.tertiary)
         when (tab) {
-            Tab.CONTROL -> RemoteScreen(LinkState.Stopped, openKeyboard = {}, launch = {}, send = vm::send, infrared = true)
+            Tab.CONTROL -> RemoteScreen(
+                LinkState.Stopped,
+                openKeyboard = {},
+                launch = {},
+                send = vm::send,
+                infrared = true,
+                volumeScroll = vm.settings.volumeScroll,
+            )
             Tab.APPS -> AppsScreen(
                 LinkState.Stopped,
                 vm.settings,

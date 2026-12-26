@@ -88,6 +88,7 @@ fun RemoteScreen(
     canWake: Boolean = false,
     /** Null by infrared, which carries no audio. */
     talk: (() -> Unit)? = null,
+    volumeScroll: Boolean = false,
 ) {
     val connected = link as? LinkState.Connected
     val enabled = infrared || connected != null
@@ -185,10 +186,18 @@ fun RemoteScreen(
         }
 
         Spread {
-            Pill {
-                Key(RemoteKeyCode.KEYCODE_VOLUME_UP, "Subir volumen", Icons.Rounded.Add, it, Hold.REPEAT, colors = flat())
-                Text("VOL", style = MaterialTheme.typography.labelMedium)
-                Key(RemoteKeyCode.KEYCODE_VOLUME_DOWN, "Bajar volumen", Icons.Rounded.Remove, it, Hold.REPEAT, colors = flat())
+            if (volumeScroll) {
+                val volume = connected?.volume
+                val level = volume?.takeIf { it.max > 0 }?.let { if (it.muted) 0f else it.level.toFloat() / it.max }
+                VolumeWheel(enabled, level, volume?.level) { up ->
+                    send(if (up) RemoteKeyCode.KEYCODE_VOLUME_UP else RemoteKeyCode.KEYCODE_VOLUME_DOWN, RemoteDirection.SHORT)
+                }
+            } else {
+                Pill {
+                    Key(RemoteKeyCode.KEYCODE_VOLUME_UP, "Subir volumen", Icons.Rounded.Add, it, Hold.REPEAT, colors = flat())
+                    Text("VOL", style = MaterialTheme.typography.labelMedium)
+                    Key(RemoteKeyCode.KEYCODE_VOLUME_DOWN, "Bajar volumen", Icons.Rounded.Remove, it, Hold.REPEAT, colors = flat())
+                }
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 val small = Modifier.size(56.dp)

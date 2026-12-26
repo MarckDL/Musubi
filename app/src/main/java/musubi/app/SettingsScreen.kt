@@ -1,5 +1,8 @@
 package musubi.app
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -66,6 +69,27 @@ fun SettingsScreen(vm: RemoteViewModel, link: LinkState, copyLog: () -> Unit) {
 
         Section("Apariencia")
         AppearanceRow(settings)
+
+        Section("Control")
+        Group(padding = 0.dp) {
+            Row(
+                Modifier.fillMaxWidth()
+                    .toggleable(settings.volumeScroll, role = Role.Switch, onValueChange = settings::chooseVolumeScroll)
+                    .padding(16.dp),
+                Arrangement.spacedBy(16.dp),
+                Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Volumen deslizable", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Desliza el dedo en VOL en lugar de tocar + y −.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Switch(settings.volumeScroll, null)
+            }
+        }
 
         Section("Apps")
         Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {

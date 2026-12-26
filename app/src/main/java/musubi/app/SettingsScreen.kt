@@ -1,8 +1,17 @@
 package musubi.app
 
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.semantics.Role
-import androidx.compose.material3.Switch
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -70,25 +79,10 @@ fun SettingsScreen(vm: RemoteViewModel, link: LinkState, copyLog: () -> Unit) {
         Section("Apariencia")
         AppearanceRow(settings)
 
-        Section("Control")
-        Group(padding = 0.dp) {
-            Row(
-                Modifier.fillMaxWidth()
-                    .toggleable(settings.volumeScroll, role = Role.Switch, onValueChange = settings::chooseVolumeScroll)
-                    .padding(16.dp),
-                Arrangement.spacedBy(16.dp),
-                Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Volumen deslizable", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "Desliza el dedo en VOL en lugar de tocar + y −.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(settings.volumeScroll, null)
-            }
+        Section("Volumen")
+        Row(Modifier.fillMaxWidth().selectableGroup(), Arrangement.spacedBy(12.dp)) {
+            VolumeStyle("Botones", "Toca + y −", false, settings, Modifier.weight(1f))
+            VolumeStyle("Deslizable", "Arrastra el dedo", true, settings, Modifier.weight(1f))
         }
 
         Section("Apps")
@@ -142,6 +136,45 @@ fun SettingsScreen(vm: RemoteViewModel, link: LinkState, copyLog: () -> Unit) {
             },
             dismissButton = { TextButton({ confirming = false }) { Text("Cancelar") } },
         )
+    }
+}
+
+/** One way of changing the volume, with a small drawing of the control it puts on the remote. */
+@Composable
+private fun VolumeStyle(title: String, hint: String, scroll: Boolean, settings: Settings, modifier: Modifier) {
+    val chosen = settings.volumeScroll == scroll
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = modifier.clip(MaterialTheme.shapes.large)
+            .selectable(chosen, role = Role.RadioButton) { settings.chooseVolumeScroll(scroll) },
+        shape = MaterialTheme.shapes.large,
+        color = colors.surfaceContainer,
+        border = BorderStroke(if (chosen) 2.dp else 1.dp, if (chosen) colors.primary else colors.outlineVariant),
+    ) {
+        Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(44.dp, 96.dp).clip(CircleShape).background(colors.secondaryContainer)) {
+                val ink = colors.onSecondaryContainer
+                if (scroll) {
+                    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).background(colors.primary.copy(alpha = 0.3f)))
+                    Icon(Icons.Rounded.KeyboardArrowUp, null, Modifier.align(Alignment.TopCenter).padding(top = 6.dp).size(20.dp), ink)
+                    Box(Modifier.align(Alignment.Center).size(16.dp, 2.dp).background(ink, CircleShape))
+                    Icon(Icons.Rounded.KeyboardArrowDown, null, Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).size(20.dp), ink)
+                } else {
+                    Icon(Icons.Rounded.Add, null, Modifier.align(Alignment.TopCenter).padding(top = 10.dp).size(22.dp), ink)
+                    Icon(Icons.Rounded.Remove, null, Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp).size(22.dp), ink)
+                }
+            }
+            Row(Modifier.padding(top = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+                if (chosen) Icon(Icons.Rounded.CheckCircle, null, Modifier.size(18.dp), colors.primary)
+                Text(title, style = MaterialTheme.typography.titleSmall)
+            }
+            Text(
+                hint,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
     }
 }
 

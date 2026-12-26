@@ -187,9 +187,7 @@ fun RemoteScreen(
 
         Spread {
             if (volumeScroll) {
-                val volume = connected?.volume
-                val level = volume?.takeIf { it.max > 0 }?.let { if (it.muted) 0f else it.level.toFloat() / it.max }
-                VolumeWheel(enabled, level, volume?.level) { up ->
+                VolumeWheel(enabled, connected?.volume) { up ->
                     send(if (up) RemoteKeyCode.KEYCODE_VOLUME_UP else RemoteKeyCode.KEYCODE_VOLUME_DOWN, RemoteDirection.SHORT)
                 }
             } else {

@@ -1,6 +1,11 @@
 package musubi.app
 
-import androidx.compose.ui.text.font.FontWeight
+import musubi.protocol.Volume
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import kotlinx.coroutines.delay
 import androidx.compose.ui.graphics.graphicsLayer
@@ -62,12 +67,20 @@ internal fun volumeSteps(travel: Float, step: Float): Pair<Int, Float> {
     return steps to travel + steps * step
 }
 
+/** How full the strip is, from 0 to 1; nothing when the TV does not say or is muted. */
+internal fun volumeFill(volume: Volume?) =
+    if (volume == null || volume.muted || volume.max <= 0) 0f else volume.level.toFloat() / volume.max
+
+/** The TV cannot go further that way, so far as it has told. */
+internal fun atVolumeEnd(volume: Volume?, up: Boolean) =
+    volume != null && !volume.muted && volume.max > 0 && if (up) volume.level >= volume.max else volume.level <= 0
+
 /**
  * Slide up or down to change the volume; a tap on the upper or lower half moves one step. The strip
- * fills up to [level] (0 to 1) when the TV says it, and lights up towards where the finger is going.
+ * fills up to the [volume] the TV says and lights up towards where the finger is going.
  */
 @Composable
-fun VolumeWheel(enabled: Boolean, level: Float?, number: Int?, change: (up: Boolean) -> Unit) {
+fun VolumeWheel(enabled: Boolean, volume: Volume?, change: (up: Boolean) -> Unit) {
     val latest by rememberUpdatedState(change)
     val view = LocalView.current
     var travel by remember { mutableFloatStateOf(0f) }
@@ -82,13 +95,17 @@ fun VolumeWheel(enabled: Boolean, level: Float?, number: Int?, change: (up: Bool
         moving = false
     }
     val light by animateFloatAsState(if (moving) 1f else 0f, tween(if (moving) 80 else 350), label = "light")
-    val fill by animateFloatAsState(level ?: 0f, label = "level")
+    val fill by animateFloatAsState(volumeFill(volume), label = "level")
     val accent = MaterialTheme.colorScheme.primary
     val ink = MaterialTheme.colorScheme.onSecondaryContainer
+    val told by rememberUpdatedState(volume)
     val press = { up: Boolean ->
         goingUp = up
         stepCount++
-        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        // A heavier knock at either end, where sliding more does nothing.
+        view.performHapticFeedback(
+            if (atVolumeEnd(told, up)) HapticFeedbackConstants.LONG_PRESS else HapticFeedbackConstants.CLOCK_TICK,
+        )
         latest(up)
     }
     Surface(
@@ -97,6 +114,7 @@ fun VolumeWheel(enabled: Boolean, level: Float?, number: Int?, change: (up: Bool
             .graphicsLayer {
                 scaleX = 1f + 0.14f * light
                 scaleY = 1f + 0.06f * light
+                alpha = if (enabled) 1f else 0.4f
             }
             .draggable(
                 rememberDraggableState { delta ->
@@ -111,6 +129,7 @@ fun VolumeWheel(enabled: Boolean, level: Float?, number: Int?, change: (up: Bool
             .pointerInput(enabled) { if (enabled) detectTapGestures { press(it.y < size.height / 2) } }
             .semantics {
                 contentDescription = "Volumen, desliza arriba o abajo"
+                volume?.let { stateDescription = if (it.muted) "Silenciado" else "${it.level} de ${it.max}" }
                 if (enabled) {
                     customActions = listOf(
                         CustomAccessibilityAction("Subir volumen") { press(true); true },
@@ -149,15 +168,21 @@ fun VolumeWheel(enabled: Boolean, level: Float?, number: Int?, change: (up: Bool
             }
             Chevron(up = true, Alignment.TopCenter)
             Chevron(up = false, Alignment.BottomCenter)
-            // The level takes the place of the label while it moves, big enough to read past the thumb.
-            val showNumber = moving && number != null
-            Text(
-                if (showNumber) "$number" else "VOL",
+            // Grip lines around the label: CH next to it looks alike but is tapped, this one slides.
+            Column(
                 Modifier.align(Alignment.Center),
-                color = ink,
-                style = if (showNumber) MaterialTheme.typography.displaySmall else MaterialTheme.typography.labelMedium,
-                fontWeight = if (showNumber) FontWeight.Bold else null,
-            )
+                Arrangement.spacedBy(6.dp),
+                Alignment.CenterHorizontally,
+            ) {
+                val grip = Modifier.size(24.dp, 2.dp).background(ink.copy(alpha = 0.35f), CircleShape)
+                Box(grip)
+                if (volume?.muted == true) {
+                    Icon(Icons.AutoMirrored.Rounded.VolumeOff, null, Modifier.size(20.dp), ink)
+                } else {
+                    Text("VOL", style = MaterialTheme.typography.labelMedium, color = ink)
+                }
+                Box(grip)
+            }
         }
     }
 }

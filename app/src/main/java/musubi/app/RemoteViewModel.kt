@@ -201,7 +201,9 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun startAdding(link: String? = null) {
-        stopLink()
+        // The connection in use stays up: it only changes if another TV ends up selected.
+        cancel()
+        error = null
         adding = true
         linking = link
         host = ""

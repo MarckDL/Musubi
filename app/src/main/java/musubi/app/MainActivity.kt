@@ -29,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SettingsRemote
@@ -47,9 +46,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -140,7 +136,10 @@ class MainActivity : ComponentActivity() {
 
         var tab by rememberSaveable { mutableStateOf(Tab.CONTROL) }
         val tv = vm.current
-        val showTabs = tv != null && !vm.adding && vm.choosingBrand == null &&
+        // With a TV saved, searching for another one is a sheet over the current screen.
+        val searching = tv != null && vm.adding && vm.step == Step.IDLE
+        val pairing = vm.adding && !searching
+        val showTabs = tv != null && !pairing &&
             (vm.infrared || allowed && tv.cert != null && vm.step == Step.IDLE)
 
         Scaffold(
@@ -157,6 +156,25 @@ class MainActivity : ComponentActivity() {
                 }
             },
         ) { padding ->
+            if (tv != null && vm.choosingBrand != null) {
+                val known = tv.brand.takeIf { vm.choosingBrand == BrandFor.CURRENT }
+                FloatingPanel("¿De qué marca es?", vm::cancelBrand) {
+                    BrandPicker(known ?: suggestedBrand(vm.tvs), vm::chooseBrand, vm::cancelBrand)
+                }
+            } else if (searching) {
+                FloatingPanel(if (vm.linking == null) "Agregar televisor" else "Conectar por Wi-Fi", vm::stopAdding) {
+                    if (!allowed) {
+                        Text("Para buscar la tele hace falta acceso a la red local.")
+                        Button({ ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }) { Text("Permitir") }
+                    } else {
+                        vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                        val saved = vm.tvs.mapNotNullTo(mutableSetOf()) { it.name.takeIf { _ -> it.cert != null } }
+                        DeviceList(vm.found, saved, vm.host, { vm.host = it }, vm::pair, vm::choose)
+                        if (vm.error != null && vm.connectionLogText().isNotEmpty()) CopyLog(vm)
+                    }
+                    if (vm.hasInfrared && vm.linking == null) TextButton(vm::askBrand) { Text("Agregar por infrarrojos") }
+                }
+            }
             // Each tab starts at its own top.
             val scroll = remember(tab) { ScrollState(0) }
             Column(
@@ -166,14 +184,13 @@ class MainActivity : ComponentActivity() {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (vm.choosingBrand != null) {
+                if (tv == null && vm.choosingBrand != null) {
                     BackHandler(onBack = vm::cancelBrand)
-                    val known = vm.current?.brand.takeIf { vm.choosingBrand == BrandFor.CURRENT }
-                    ChooseBrand(known ?: suggestedBrand(vm.tvs), vm::chooseBrand, vm::cancelBrand)
+                    ChooseBrand(suggestedBrand(vm.tvs), vm::chooseBrand, vm::cancelBrand)
                     return@Column
                 }
-                if (vm.adding) BackHandler(onBack = vm::stopAdding)
-                if (vm.infrared && !vm.adding) {
+                if (pairing) BackHandler(onBack = vm::stopAdding)
+                if (vm.infrared && !pairing) {
                     Infrared(vm, tab)
                     return@Column
                 }
@@ -192,7 +209,7 @@ class MainActivity : ComponentActivity() {
                     vm.step == Step.CONNECTING -> Connecting(vm::cancel)
                     vm.step == Step.WAITING_CODE -> Code(vm::submitCode, vm::cancel)
                     vm.step == Step.WAITING_PROMPT -> Prompt(vm::cancel)
-                    !vm.adding && vm.current?.cert != null -> Paired(vm, tab)
+                    !pairing && vm.current?.cert != null -> Paired(vm, tab)
                     else -> {
                         val saved = vm.tvs.mapNotNullTo(mutableSetOf()) { tv -> tv.name.takeIf { tv.cert != null } }
                         Devices(vm.found, saved, vm.host, { vm.host = it }, vm::pair, vm::choose)
@@ -209,19 +226,20 @@ class MainActivity : ComponentActivity() {
         val link by vm.link.collectAsStateWithLifecycle()
         // The connection state stays visible on every tab.
         // The text says the state too; the dot is only a quick glance.
-        TvPill(
+        // Settings switches TV with its own cards.
+        if (tab != Tab.SETTINGS) TvPill(
             vm,
             status(link),
             if (link is LinkState.Connected) Color(0xFF4CC38A) else MaterialTheme.colorScheme.tertiary,
         )
-        if (link is LinkState.Waiting || link is LinkState.Failed || link == LinkState.Stopped) {
+        if (tab != Tab.SETTINGS && (link is LinkState.Waiting || link is LinkState.Failed || link == LinkState.Stopped)) {
             Button({ vm.reconnect() }) { Text("Reconectar ahora") }
             if (vm.hasInfrared && vm.current?.mayUseInfrared == true) {
                 TextButton({ vm.useInfrared(true) }) { Text("Usar infrarrojos") }
             }
         }
         val lg = vm.current?.kind == TvKind.WEBOS
-        if (lg && link is LinkState.Failed) CopyLog(vm)
+        if (lg && tab != Tab.SETTINGS && link is LinkState.Failed) CopyLog(vm)
         when (tab) {
             Tab.CONTROL -> {
                 var typing by rememberSaveable { mutableStateOf(false) }
@@ -264,7 +282,7 @@ class MainActivity : ComponentActivity() {
                 AppsScreen(link, vm.settings.appOrder - vm.settings.hiddenApps, vm::launchApp)
             }
             Tab.TOUCHPAD -> TouchpadScreen(link is LinkState.Connected) { vm.send(it, RemoteDirection.SHORT) }
-            Tab.SETTINGS -> Preferences(vm, disconnect = if (link == LinkState.Stopped) null else vm::disconnect)
+            Tab.SETTINGS -> SettingsScreen(vm, link) { copyLog(vm) }
         }
     }
 
@@ -272,7 +290,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Infrared(vm: RemoteViewModel, tab: Tab) {
         val brand = vm.current?.brand ?: return
-        TvPill(vm, "Infrarrojos · apunta al televisor", MaterialTheme.colorScheme.tertiary)
+        if (tab != Tab.SETTINGS) TvPill(vm, "Infrarrojos · apunta al televisor", MaterialTheme.colorScheme.tertiary)
         when (tab) {
             Tab.CONTROL -> RemoteScreen(LinkState.Stopped, openKeyboard = {}, launch = {}, send = vm::send, infrared = true)
             Tab.APPS -> AppsScreen(
@@ -283,25 +301,8 @@ class MainActivity : ComponentActivity() {
                 brand = brand,
             )
             Tab.TOUCHPAD -> TouchpadScreen(enabled = true) { vm.send(it, RemoteDirection.SHORT) }
-            Tab.SETTINGS -> Preferences(vm, disconnect = null)
+            Tab.SETTINGS -> SettingsScreen(vm, LinkState.Stopped) { copyLog(vm) }
         }
-    }
-
-    @Composable
-    private fun Preferences(vm: RemoteViewModel, disconnect: (() -> Unit)?) {
-        val tv = vm.current ?: return
-        SettingsScreen(
-            vm.settings,
-            tv = tv,
-            rename = vm::rename,
-            infrared = vm.infrared,
-            useInfrared = if (vm.hasInfrared && tv.mayUseInfrared) vm::useInfrared else null,
-            changeBrand = vm::askCurrentBrand,
-            add = { vm.startAdding() },
-            copyLog = if (tv.kind == TvKind.WEBOS) { -> copyLog(vm) } else null,
-            disconnect = disconnect,
-            forget = vm::forget,
-        )
     }
 
     private fun copyLog(vm: RemoteViewModel) = getSystemService(ClipboardManager::class.java)
@@ -329,28 +330,7 @@ class MainActivity : ComponentActivity() {
                 Icon(Icons.Rounded.ArrowDropDown, "Cambiar de televisor")
             }
         }
-        DropdownMenu(open, onDismissRequest = { open = false }) {
-            vm.tvs.forEach { tv ->
-                DropdownMenuItem(
-                    text = {
-                        Text(listOfNotNull(tv.label, tv.brand?.title ?: tv.vendor).distinct().joinToString(" · "))
-                    },
-                    leadingIcon = { RadioButton(tv.id == vm.current?.id, onClick = null) },
-                    onClick = {
-                        open = false
-                        if (tv.id != vm.current?.id) vm.select(tv.id)
-                    },
-                )
-            }
-            DropdownMenuItem(
-                text = { Text("Agregar televisor") },
-                leadingIcon = { Icon(Icons.Rounded.Add, null) },
-                onClick = {
-                    open = false
-                    vm.startAdding()
-                },
-            )
-        }
+        if (open) TvMenu(vm.tvs, vm.current?.id, vm::select, { vm.startAdding() }) { open = false }
     }
 
     private fun status(link: LinkState) = when (link) {

@@ -48,8 +48,22 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
 private val hues = listOf("Ámbar" to 36f, "Coral" to 12f, "Rosa" to 340f, "Lavanda" to 265f, "Cielo" to 208f, "Menta" to 155f)
+
+/** The family [accent] was picked from; null for one taken from a picture. */
+fun styleOf(accent: Int): AccentStyle? = AccentStyle.entries.firstOrNull {
+    val other = it.color(hueOf(accent))
+    // Rounding through HSL moves a channel by a unit or two.
+    listOf(16, 8, 0).all { shift -> abs((other shr shift and 0xFF) - (accent shr shift and 0xFF)) <= 3 }
+}
+
+/** The swatch name closest to the hue of [accent]. */
+fun hueName(accent: Int): String {
+    val hue = hueOf(accent)
+    return hues.minBy { (_, other) -> val d = abs(hue - other); minOf(d, 360 - d) }.first
+}
 
 private const val SAMPLE_PX = 128
 
@@ -69,7 +83,7 @@ private fun colorsOf(open: () -> java.io.InputStream?): List<Int> {
 
 @Composable
 fun AccentPicker(accent: Int, choose: (Int) -> Unit) {
-    var style by rememberSaveable { mutableStateOf(AccentStyle.VIVID) }
+    var style by rememberSaveable { mutableStateOf(styleOf(accent) ?: AccentStyle.VIVID) }
     var fromPicture by rememberSaveable { mutableStateOf(listOf<Int>()) }
     var problem by rememberSaveable { mutableStateOf<String?>(null) }
     val resolver = LocalContext.current.contentResolver

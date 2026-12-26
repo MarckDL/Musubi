@@ -1,6 +1,12 @@
 package musubi.app
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,9 +23,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,18 +66,36 @@ fun Permission(allow: () -> Unit) {
 /** Only for infrared: by Wi-Fi the TV reports its maker. [suggested] comes already marked. */
 @Composable
 fun ChooseBrand(suggested: IrBrand, pick: (IrBrand) -> Unit, cancel: () -> Unit) {
+    Header("¿De qué marca es?", "Por infrarrojos el celular no puede saberlo. Puedes cambiarla después.")
+    BrandPicker(suggested, pick, cancel)
+}
+
+/** Two large tiles with a drawn screen each; the brand name is the whole label. */
+@Composable
+fun BrandPicker(suggested: IrBrand, pick: (IrBrand) -> Unit, cancel: () -> Unit) {
     var brand by rememberSaveable { mutableStateOf(suggested) }
-    Header("¿De qué marca es?", "Por infrarrojos el celular no puede saberlo. Puedes cambiarla en Ajustes.")
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        IrBrand.entries.forEachIndexed { index, choice ->
-            SegmentedButton(
-                selected = brand == choice,
-                onClick = { brand = choice },
-                shape = SegmentedButtonDefaults.itemShape(index, IrBrand.entries.size),
-            ) { Text(choice.title) }
+    Row(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        IrBrand.entries.forEach { choice ->
+            val on = brand == choice
+            Column(
+                Modifier.weight(1f).clip(MaterialTheme.shapes.large)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .border(
+                        if (on) 2.dp else 1.dp,
+                        if (on) MaterialTheme.colorScheme.inversePrimary else MaterialTheme.colorScheme.outlineVariant,
+                        MaterialTheme.shapes.large,
+                    )
+                    .selectable(on, role = Role.RadioButton) { brand = choice }
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                TvArt(if (on) Glow.ON else Glow.OFF)
+                Text(choice.title, style = MaterialTheme.typography.titleLarge)
+                if (choice == IrBrand.LG) Text("Sin probar", style = MaterialTheme.typography.bodySmall)
+            }
         }
     }
-    if (brand == IrBrand.LG) Text("LG todavía no está probado en un televisor.", style = MaterialTheme.typography.bodySmall)
     Button({ pick(brand) }, primaryAction) { Text("Usar ${brand.title}") }
     TextButton(cancel) { Text("Cancelar") }
 }
@@ -89,6 +110,19 @@ fun Devices(
     choose: (Found) -> Unit,
 ) {
     Header("Musubi", "Enciende el televisor y conéctalo a la misma red Wi-Fi que este celular.")
+    DeviceList(found, saved, host, typeHost, pair, choose)
+}
+
+/** What the search found and the box for typing an address. */
+@Composable
+fun DeviceList(
+    found: List<Found>,
+    saved: Set<String>,
+    host: String,
+    typeHost: (String) -> Unit,
+    pair: () -> Unit,
+    choose: (Found) -> Unit,
+) {
     if (found.isEmpty()) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)

@@ -301,7 +301,7 @@ class MainActivity : ComponentActivity() {
             Tab.APPS -> if (lg) {
                 TvApps(link, vm::launchApp)
             } else {
-                AppsScreen(link, vm.settings.appOrder - vm.settings.hiddenApps, vm::launchApp)
+                AppsScreen(link, vm.settings, vm::launchApp)
             }
             Tab.TOUCHPAD -> TouchpadScreen(link is LinkState.Connected) { vm.send(it, RemoteDirection.SHORT) }
             Tab.SETTINGS -> SettingsScreen(vm, link) { copyLog(vm) }
@@ -317,7 +317,7 @@ class MainActivity : ComponentActivity() {
             Tab.CONTROL -> RemoteScreen(LinkState.Stopped, openKeyboard = {}, launch = {}, send = vm::send, infrared = true)
             Tab.APPS -> AppsScreen(
                 LinkState.Stopped,
-                vm.settings.appOrder - vm.settings.hiddenApps,
+                vm.settings,
                 launch = {},
                 sendInfrared = vm::sendInfrared,
                 brand = brand,

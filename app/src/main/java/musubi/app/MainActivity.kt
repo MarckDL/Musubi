@@ -2,11 +2,14 @@ package musubi.app
 
 import android.Manifest
 import android.app.UiModeManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.padding
@@ -24,6 +28,8 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.remember
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SettingsRemote
@@ -41,6 +47,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -130,7 +139,9 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(allowed) { if (allowed) vm.resume() }
 
         var tab by rememberSaveable { mutableStateOf(Tab.CONTROL) }
-        val showTabs = vm.infrared || allowed && vm.paired && vm.step == Step.IDLE
+        val tv = vm.current
+        val showTabs = tv != null && !vm.adding && vm.choosingBrand == null &&
+            (vm.infrared || allowed && tv.cert != null && vm.step == Step.IDLE)
 
         Scaffold(
             bottomBar = {
@@ -155,30 +166,38 @@ class MainActivity : ComponentActivity() {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (vm.infrared) {
+                if (vm.choosingBrand != null) {
+                    BackHandler(onBack = vm::cancelBrand)
+                    val known = vm.current?.brand.takeIf { vm.choosingBrand == BrandFor.CURRENT }
+                    ChooseBrand(known ?: suggestedBrand(vm.tvs), vm::chooseBrand, vm::cancelBrand)
+                    return@Column
+                }
+                if (vm.adding) BackHandler(onBack = vm::stopAdding)
+                if (vm.infrared && !vm.adding) {
                     Infrared(vm, tab)
                     return@Column
                 }
-                // Asked once, before anything about the network: infrared does not need it.
-                if (vm.hasInfrared && !vm.paired && !vm.settings.connectionChosen) {
-                    ChooseConnection(
-                        wifi = { vm.settings.setInfraredEnabled(false) },
-                        infrared = { vm.useInfrared(true) },
-                    )
-                    return@Column
+                // Infrared needs no network, so it is offered before the permission too.
+                val otherWays: @Composable () -> Unit = {
+                    if (vm.hasInfrared && vm.linking == null) TextButton(vm::askBrand) { Text("Usar infrarrojos, sin Wi-Fi") }
+                    if (vm.adding) TextButton(vm::stopAdding) { Text("Volver") }
                 }
                 if (!allowed) {
                     Permission { ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }
+                    otherWays()
                     return@Column
                 }
                 vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 when {
                     vm.step == Step.CONNECTING -> Connecting(vm::cancel)
                     vm.step == Step.WAITING_CODE -> Code(vm::submitCode, vm::cancel)
-                    vm.paired -> Paired(vm, tab)
+                    vm.step == Step.WAITING_PROMPT -> Prompt(vm::cancel)
+                    !vm.adding && vm.current?.cert != null -> Paired(vm, tab)
                     else -> {
-                        Devices(vm.found, vm.host, { vm.host = it }, vm::pair)
-                        if (vm.hasInfrared) TextButton({ vm.useInfrared(true) }) { Text("Usar infrarrojos, sin Wi-Fi") }
+                        val saved = vm.tvs.mapNotNullTo(mutableSetOf()) { tv -> tv.name.takeIf { tv.cert != null } }
+                        Devices(vm.found, saved, vm.host, { vm.host = it }, vm::pair, vm::choose)
+                        otherWays()
+                        if (vm.error != null && vm.connectionLogText().isNotEmpty()) CopyLog(vm)
                     }
                 }
             }
@@ -190,14 +209,19 @@ class MainActivity : ComponentActivity() {
         val link by vm.link.collectAsStateWithLifecycle()
         // The connection state stays visible on every tab.
         // The text says the state too; the dot is only a quick glance.
-        StatusPill(
-            vm.alias.ifBlank { vm.announcedName } + " · " + status(link),
+        TvPill(
+            vm,
+            status(link),
             if (link is LinkState.Connected) Color(0xFF4CC38A) else MaterialTheme.colorScheme.tertiary,
         )
         if (link is LinkState.Waiting || link is LinkState.Failed || link == LinkState.Stopped) {
             Button({ vm.reconnect() }) { Text("Reconectar ahora") }
-            if (vm.hasInfrared) TextButton({ vm.useInfrared(true) }) { Text("Usar infrarrojos") }
+            if (vm.hasInfrared && vm.current?.mayUseInfrared == true) {
+                TextButton({ vm.useInfrared(true) }) { Text("Usar infrarrojos") }
+            }
         }
+        val lg = vm.current?.kind == TvKind.WEBOS
+        if (lg && link is LinkState.Failed) CopyLog(vm)
         when (tab) {
             Tab.CONTROL -> {
                 var typing by rememberSaveable { mutableStateOf(false) }
@@ -209,10 +233,13 @@ class MainActivity : ComponentActivity() {
                     openKeyboard = { typing = true },
                     launch = vm::launchApp,
                     send = vm::send,
-                    talk = {
+                    webOs = lg,
+                    canWake = vm.canWake,
+                    // webOS has no known way to receive voice.
+                    talk = if (lg) null else { {
                         val granted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                         if (granted) vm.talk() else microphone.launch(Manifest.permission.RECORD_AUDIO)
-                    },
+                    } },
                 )
                 if (vm.listening) {
                     AlertDialog(
@@ -226,12 +253,16 @@ class MainActivity : ComponentActivity() {
                     KeyboardDialog(
                         field = (link as? LinkState.Connected)?.fieldText,
                         editText = vm::editText,
-                        searchYouTube = vm::searchYouTube,
+                        searchYouTube = if (lg) null else vm::searchYouTube,
                         sendKey = { vm.send(it, RemoteDirection.SHORT) },
                     ) { typing = false }
                 }
             }
-            Tab.APPS -> AppsScreen(link, vm.settings.appOrder - vm.settings.hiddenApps, vm::launchApp)
+            Tab.APPS -> if (lg) {
+                TvApps(link, vm::launchApp)
+            } else {
+                AppsScreen(link, vm.settings.appOrder - vm.settings.hiddenApps, vm::launchApp)
+            }
             Tab.TOUCHPAD -> TouchpadScreen(link is LinkState.Connected) { vm.send(it, RemoteDirection.SHORT) }
             Tab.SETTINGS -> Preferences(vm, disconnect = if (link == LinkState.Stopped) null else vm::disconnect)
         }
@@ -240,7 +271,8 @@ class MainActivity : ComponentActivity() {
     /** The same tabs by infrared: what needs an answer from the TV is missing. */
     @Composable
     private fun Infrared(vm: RemoteViewModel, tab: Tab) {
-        StatusPill("Infrarrojos · apunta al televisor", MaterialTheme.colorScheme.tertiary)
+        val brand = vm.current?.brand ?: return
+        TvPill(vm, "Infrarrojos · apunta al televisor", MaterialTheme.colorScheme.tertiary)
         when (tab) {
             Tab.CONTROL -> RemoteScreen(LinkState.Stopped, openKeyboard = {}, launch = {}, send = vm::send, infrared = true)
             Tab.APPS -> AppsScreen(
@@ -248,6 +280,7 @@ class MainActivity : ComponentActivity() {
                 vm.settings.appOrder - vm.settings.hiddenApps,
                 launch = {},
                 sendInfrared = vm::sendInfrared,
+                brand = brand,
             )
             Tab.TOUCHPAD -> TouchpadScreen(enabled = true) { vm.send(it, RemoteDirection.SHORT) }
             Tab.SETTINGS -> Preferences(vm, disconnect = null)
@@ -255,37 +288,75 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Preferences(vm: RemoteViewModel, disconnect: (() -> Unit)?) = SettingsScreen(
-        vm.settings,
-        tvName = vm.alias,
-        defaultName = vm.announcedName,
-        rename = vm::rename,
-        infrared = vm.infrared,
-        useInfrared = if (vm.hasInfrared) vm::useInfrared else null,
-        disconnect = disconnect,
-        forget = if (vm.paired && !vm.infrared) vm::forget else null,
-    )
+    private fun Preferences(vm: RemoteViewModel, disconnect: (() -> Unit)?) {
+        val tv = vm.current ?: return
+        SettingsScreen(
+            vm.settings,
+            tv = tv,
+            rename = vm::rename,
+            infrared = vm.infrared,
+            useInfrared = if (vm.hasInfrared && tv.mayUseInfrared) vm::useInfrared else null,
+            changeBrand = vm::askCurrentBrand,
+            add = { vm.startAdding() },
+            copyLog = if (tv.kind == TvKind.WEBOS) { -> copyLog(vm) } else null,
+            disconnect = disconnect,
+            forget = vm::forget,
+        )
+    }
+
+    private fun copyLog(vm: RemoteViewModel) = getSystemService(ClipboardManager::class.java)
+        .setPrimaryClip(ClipData.newPlainText("Musubi", vm.connectionLogText()))
 
     @Composable
-    private fun StatusPill(text: String, dot: Color) =
-        Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = CircleShape) {
+    private fun CopyLog(vm: RemoteViewModel) = TextButton({ copyLog(vm) }) { Text("Copiar registro de conexión") }
+
+    /** Which TV is being controlled and how; tapping it changes TV or adds one. */
+    @Composable
+    private fun TvPill(vm: RemoteViewModel, state: String, dot: Color) = Box {
+        var open by remember { mutableStateOf(false) }
+        Surface(onClick = { open = true }, color = MaterialTheme.colorScheme.surfaceContainer, shape = CircleShape) {
             Row(
-                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(8.dp).background(dot, CircleShape))
                 Text(
-                    text,
-                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    "${vm.current?.label} · $state",
+                    Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite },
                     style = MaterialTheme.typography.labelLarge,
                 )
+                Icon(Icons.Rounded.ArrowDropDown, "Cambiar de televisor")
             }
         }
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            vm.tvs.forEach { tv ->
+                DropdownMenuItem(
+                    text = {
+                        Text(listOfNotNull(tv.label, tv.brand?.title ?: tv.vendor).distinct().joinToString(" · "))
+                    },
+                    leadingIcon = { RadioButton(tv.id == vm.current?.id, onClick = null) },
+                    onClick = {
+                        open = false
+                        if (tv.id != vm.current?.id) vm.select(tv.id)
+                    },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text("Agregar televisor") },
+                leadingIcon = { Icon(Icons.Rounded.Add, null) },
+                onClick = {
+                    open = false
+                    vm.startAdding()
+                },
+            )
+        }
+    }
 
     private fun status(link: LinkState) = when (link) {
         LinkState.Stopped -> "Desconectado"
         LinkState.Connecting -> "Conectando…"
+        LinkState.Prompting -> "Acepta el aviso en el televisor"
         is LinkState.Connected -> if (link.isOn) "Conectado" else "Conectado · televisor en reposo"
         is LinkState.Waiting -> message(link.failure) + " Reintentando…"
         is LinkState.Failed -> message(link.failure)

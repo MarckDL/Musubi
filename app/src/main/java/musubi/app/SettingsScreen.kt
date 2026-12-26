@@ -48,14 +48,16 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun SettingsScreen(
     settings: Settings,
-    tvName: String,
-    defaultName: String,
+    tv: SavedTv,
     rename: (String) -> Unit,
     infrared: Boolean,
     /** Null on phones without an emitter. */
     useInfrared: ((Boolean) -> Unit)?,
+    changeBrand: () -> Unit,
+    add: () -> Unit,
+    copyLog: (() -> Unit)?,
     disconnect: (() -> Unit)?,
-    forget: (() -> Unit)?,
+    forget: () -> Unit,
 ) {
     var confirming by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
@@ -72,22 +74,32 @@ fun SettingsScreen(
                     }
                 }
             }
+            OutlinedTextField(
+                tv.alias,
+                rename,
+                Modifier.fillMaxWidth(),
+                label = { Text("Nombre") },
+                placeholder = { Text(tv.copy(alias = "").label) },
+                singleLine = true,
+            )
             if (infrared) {
+                tv.brand?.let { brand ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Marca: ${brand.title}", Modifier.weight(1f))
+                        // What the TV reports about itself needs no correcting.
+                        if (tv.vendor?.let(::brandOf) == null) TextButton(changeBrand) { Text("Cambiar") }
+                    }
+                }
                 Text(
                     "Apunta el celular al televisor. No hay teclado, nivel de volumen ni aviso de conexión.",
                     style = MaterialTheme.typography.bodySmall,
                 )
             } else {
-                OutlinedTextField(
-                    tvName,
-                    rename,
-                    Modifier.fillMaxWidth(),
-                    label = { Text("Nombre") },
-                    placeholder = { Text(defaultName) },
-                    singleLine = true,
-                )
+                tv.vendor?.let { Text("La tele informa: $it", style = MaterialTheme.typography.bodySmall) }
                 Toggle("Reconectar automáticamente", settings.reconnect, settings::setReconnectEnabled)
             }
+            TextButton(add) { Text("Agregar televisor") }
+            if (copyLog != null) TextButton(copyLog) { Text("Copiar registro de conexión") }
         }
 
         Section("Apariencia")
@@ -131,26 +143,24 @@ fun SettingsScreen(
         Section("Actualizaciones")
         Group { UpdateSection() }
 
-        if (forget != null) {
-            Spacer(Modifier.height(24.dp))
-            Group(padding = 0.dp) {
-                if (disconnect != null) {
-                    Action("Desconectar", MaterialTheme.colorScheme.onSurface, disconnect)
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                }
-                Action("Olvidar televisor", MaterialTheme.colorScheme.error) { confirming = true }
+        Spacer(Modifier.height(24.dp))
+        Group(padding = 0.dp) {
+            if (disconnect != null) {
+                Action("Desconectar", MaterialTheme.colorScheme.onSurface, disconnect)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
+            Action("Olvidar televisor", MaterialTheme.colorScheme.error) { confirming = true }
         }
     }
     if (confirming) {
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text("¿Olvidar el televisor?") },
-            text = { Text("Para volver a controlarlo tendrás que emparejar con un código nuevo.") },
+            title = { Text("¿Olvidar ${tv.label}?") },
+            text = { Text("Para volver a controlarlo tendrás que agregarlo de nuevo.") },
             confirmButton = {
                 TextButton({
                     confirming = false
-                    forget?.invoke()
+                    forget()
                 }) { Text("Olvidar") }
             },
             dismissButton = { TextButton({ confirming = false }) { Text("Cancelar") } },

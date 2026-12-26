@@ -11,8 +11,12 @@ Personal, para casa. Fases 0 a 6 del plan programadas; qué está probado en el 
 
 No necesita ADB, opciones de desarrollador ni instalar nada en el televisor.
 
-Si el celular tiene emisor de infrarrojos, al entrar por primera vez se elige entre Wi-Fi e infrarrojos
-(se cambia en Ajustes > Televisor). Por infrarrojos no hace falta Wi-Fi ni emparejar: control, touchpad y algunas apps, apuntando al televisor.
+Al entrar por primera vez la app busca televisores en la red. Si el celular tiene emisor de infrarrojos,
+debajo hay un botón para usarlo eligiendo la marca, Hisense o LG (LG sin probar).
+
+Por Wi-Fi funciona con Google TV / Android TV y, sin probar todavía, con LG webOS (sin micrófono).
+
+Se pueden guardar varios televisores: tocar el nombre de arriba cambia de uno a otro o agrega otro. Por infrarrojos no hace falta Wi-Fi ni emparejar: control, touchpad y algunas apps, apuntando al televisor.
 
 ## Instalar el APK en otro celular
 

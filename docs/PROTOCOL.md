@@ -113,3 +113,19 @@ Ambos esquemas salen del manifiesto de cada app.
 
 Al pasar de Inicio a la TV en vivo, el televisor no informó la app en pantalla a un cliente que solo
 escuchaba (sí los cambios de volumen), por lo que la app no decide nada según la app abierta.
+
+## LG webOS
+
+Según [aiowebostv](https://github.com/home-assistant-libs/aiowebostv) (Apache-2.0); sin probar en un televisor.
+
+- `wss://<ip>:3001`, JSON. Primero `register` con la carta de permisos firmada; si la tele la rechaza, sin firma.
+  La primera vez responde `pairingType: PROMPT` y, al aceptar, `registered` con `client-key`.
+- Las teclas van por otro socket (`com.webos.service.networkinput/getPointerInputSocket`): `type:button\nname:UP\n\n`.
+- Peticiones `ssap://`: volumen, app en pantalla, apps, entradas, texto (`ime/insertText`), apagar.
+- Encender: Wake-on-LAN (UDP 9, difusión) a las MAC que da `com.webos.service.connectionmanager/getinfo`.
+  La MAC se guarda solo en el celular y no va al registro.
+- Descubrimiento SSDP, `ST: urn:lge-com:service:webos-second-screen:1`.
+- El certificado es autofirmado: se fija su clave pública al emparejar (la referencia no lo verifica).
+  La `client-key` se guarda cifrada con el Keystore.
+
+Dependencia añadida: OkHttp 5.5.1 (Apache-2.0), el cliente WebSocket.

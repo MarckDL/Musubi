@@ -1,5 +1,23 @@
 # Cambios
 
+## 0.9 (sin publicar)
+
+- Televisores LG (webOS) por Wi-Fi: búsqueda, emparejamiento con aviso en la tele, teclas, volumen, teclado,
+  apps y entradas. **Sin probar en un televisor.**
+- El botón de encendido despierta una LG apagada (Wake-on-LAN), si la tele lo tiene permitido.
+- «Copiar registro de conexión» para revisar un fallo, sin direcciones, claves ni texto escrito.
+
+## 0.8 (sin publicar)
+
+- Varios televisores guardados; se cambia tocando la línea de estado y se agregan desde ahí o Ajustes.
+- La marca para infrarrojos la informa la tele al conectar por Wi-Fi; si no se reconoce, se pregunta.
+- El emparejamiento anterior se conserva al actualizar.
+
+## 0.7 (sin publicar)
+
+- Infrarrojos para televisores LG (sin probar en un televisor); la marca se elige al activarlos o en Ajustes.
+- Al instalar se busca el televisor directamente; infrarrojos queda como botón debajo.
+
 ## 0.6 (2026-12-25)
 
 - Las pulsaciones salen al instante y las que se atrasan más de 0,4 s se descartan.

@@ -16,11 +16,18 @@ fun necPattern(vararg bytes: Int): IntArray {
     return pattern.toIntArray()
 }
 
-/** A command of the reference TV's remote: NEC with the extended address 00 BF. */
-fun irCommand(command: Int): IntArray = necPattern(0x00, 0xBF, command, command xor 0xFF)
+/** Infrared cannot ask the TV what it is, so the user says which remote to imitate. */
+enum class IrBrand(val title: String, internal val address: Int, internal val address2: Int) {
+    HISENSE("Hisense", 0x00, 0xBF),
+    LG("LG", 0x04, 0xFB),
+}
+
+/** A command of that brand's remote: NEC with its two address bytes. */
+fun irCommand(brand: IrBrand, command: Int): IntArray =
+    necPattern(brand.address, brand.address2, command, command xor 0xFF)
 
 // From the Hisense remotes of Flipper-IRDB (CC0), tried on the reference TV.
-private val irCommands = mapOf(
+private val hisenseCommands = mapOf(
     RemoteKeyCode.KEYCODE_POWER to 0x0D,
     RemoteKeyCode.KEYCODE_TV_INPUT to 0x12,
     RemoteKeyCode.KEYCODE_MENU to 0x14,
@@ -38,7 +45,31 @@ private val irCommands = mapOf(
     RemoteKeyCode.KEYCODE_CHANNEL_DOWN to 0x4B,
     RemoteKeyCode.KEYCODE_MEDIA_FAST_FORWARD to 0x59,
     // Digit n is command n.
-) + (0..9).associate { RemoteKeyCode.forNumber(RemoteKeyCode.KEYCODE_0_VALUE + it) to it }
+) + digits(first = 0x00)
+
+// From the LG remotes of Flipper-IRDB (CC0); not yet tried on a TV.
+private val lgCommands = mapOf(
+    RemoteKeyCode.KEYCODE_POWER to 0x08,
+    RemoteKeyCode.KEYCODE_TV_INPUT to 0x0B,
+    RemoteKeyCode.KEYCODE_MENU to 0x43,
+    RemoteKeyCode.KEYCODE_DPAD_CENTER to 0x44,
+    RemoteKeyCode.KEYCODE_DPAD_UP to 0x40,
+    RemoteKeyCode.KEYCODE_DPAD_DOWN to 0x41,
+    RemoteKeyCode.KEYCODE_DPAD_RIGHT to 0x06,
+    RemoteKeyCode.KEYCODE_DPAD_LEFT to 0x07,
+    RemoteKeyCode.KEYCODE_HOME to 0x7C,
+    RemoteKeyCode.KEYCODE_BACK to 0x28,
+    RemoteKeyCode.KEYCODE_VOLUME_UP to 0x02,
+    RemoteKeyCode.KEYCODE_VOLUME_DOWN to 0x03,
+    RemoteKeyCode.KEYCODE_VOLUME_MUTE to 0x09,
+    RemoteKeyCode.KEYCODE_CHANNEL_UP to 0x00,
+    RemoteKeyCode.KEYCODE_CHANNEL_DOWN to 0x01,
+    RemoteKeyCode.KEYCODE_MEDIA_FAST_FORWARD to 0x8E,
+) + digits(first = 0x10)
+
+/** Both brands number the digit keys in a row. */
+private fun digits(first: Int) =
+    (0..9).associate { RemoteKeyCode.forNumber(RemoteKeyCode.KEYCODE_0_VALUE + it) to first + it }
 
 private const val PERIOD_US = 108_000
 private const val REPEATS = 7
@@ -47,10 +78,14 @@ private const val REPEATS = 7
  * What to emit for a key event, or null when there is nothing to send. Holding is one burst, the
  * frame and NEC repeat codes for about a second: the emitter has no "until released".
  */
-fun irPattern(key: RemoteKeyCode, direction: RemoteDirection): IntArray? {
-    val command = irCommands[key] ?: return null
+fun irPattern(brand: IrBrand, key: RemoteKeyCode, direction: RemoteDirection): IntArray? {
+    val commands = when (brand) {
+        IrBrand.HISENSE -> hisenseCommands
+        IrBrand.LG -> lgCommands
+    }
+    val command = commands[key] ?: return null
     if (direction == RemoteDirection.END_LONG) return null
-    val frame = irCommand(command)
+    val frame = irCommand(brand, command)
     if (direction != RemoteDirection.START_LONG) return frame
     val pattern = frame.toMutableList()
     var spent = frame.sum()

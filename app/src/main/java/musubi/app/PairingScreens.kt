@@ -12,14 +12,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material.icons.rounded.SettingsRemote
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,45 +60,34 @@ fun Permission(allow: () -> Unit) {
     Button(allow, primaryAction) { Text("Permitir") }
 }
 
+/** Only for infrared: by Wi-Fi the TV reports its maker. [suggested] comes already marked. */
 @Composable
-fun ChooseConnection(wifi: () -> Unit, infrared: () -> Unit) {
-    Header("Musubi", "¿Cómo quieres controlar el televisor? Puedes cambiarlo después en Ajustes.")
-    Choice(
-        Icons.Rounded.Wifi,
-        "Por Wi-Fi",
-        "Para Android TV. Con teclado y nivel de volumen. Se empareja una vez.",
-        wifi,
-    )
-    Choice(
-        Icons.Rounded.SettingsRemote,
-        "Por infrarrojos",
-        "Apuntando al televisor Hisense, sin Wi-Fi ni emparejar.",
-        infrared,
-    )
-}
-
-@Composable
-private fun Choice(icon: ImageVector, title: String, detail: String, pick: () -> Unit) = Surface(
-    onClick = pick,
-    modifier = Modifier.fillMaxWidth(),
-    shape = MaterialTheme.shapes.large,
-    color = MaterialTheme.colorScheme.secondaryContainer,
-) {
-    Row(
-        Modifier.heightIn(min = 96.dp).padding(20.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, Modifier.size(32.dp), MaterialTheme.colorScheme.tertiary)
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(detail, style = MaterialTheme.typography.bodyMedium)
+fun ChooseBrand(suggested: IrBrand, pick: (IrBrand) -> Unit, cancel: () -> Unit) {
+    var brand by rememberSaveable { mutableStateOf(suggested) }
+    Header("¿De qué marca es?", "Por infrarrojos el celular no puede saberlo. Puedes cambiarla en Ajustes.")
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        IrBrand.entries.forEachIndexed { index, choice ->
+            SegmentedButton(
+                selected = brand == choice,
+                onClick = { brand = choice },
+                shape = SegmentedButtonDefaults.itemShape(index, IrBrand.entries.size),
+            ) { Text(choice.title) }
         }
     }
+    if (brand == IrBrand.LG) Text("LG todavía no está probado en un televisor.", style = MaterialTheme.typography.bodySmall)
+    Button({ pick(brand) }, primaryAction) { Text("Usar ${brand.title}") }
+    TextButton(cancel) { Text("Cancelar") }
 }
 
 @Composable
-fun Devices(found: Map<String, String>, host: String, typeHost: (String) -> Unit, pair: () -> Unit) {
+fun Devices(
+    found: List<Found>,
+    saved: Set<String>,
+    host: String,
+    typeHost: (String) -> Unit,
+    pair: () -> Unit,
+    choose: (Found) -> Unit,
+) {
     Header("Musubi", "Enciende el televisor y conéctalo a la misma red Wi-Fi que este celular.")
     if (found.isEmpty()) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -106,12 +95,9 @@ fun Devices(found: Map<String, String>, host: String, typeHost: (String) -> Unit
             Text("Buscando televisores…")
         }
     }
-    found.forEach { (name, ip) ->
+    found.forEach { tv ->
         Surface(
-            onClick = {
-                typeHost(ip)
-                pair()
-            },
+            onClick = { choose(tv) },
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.large,
             color = MaterialTheme.colorScheme.secondaryContainer,
@@ -122,8 +108,12 @@ fun Devices(found: Map<String, String>, host: String, typeHost: (String) -> Unit
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Rounded.Tv, null, Modifier.size(32.dp), MaterialTheme.colorScheme.tertiary)
-                Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                Text("Emparejar", style = MaterialTheme.typography.labelLarge)
+                Column(Modifier.weight(1f)) {
+                    Text(tv.name, style = MaterialTheme.typography.titleMedium)
+                    val system = if (tv.kind == TvKind.WEBOS) "LG webOS" else "Google TV / Android TV"
+                    Text(system, style = MaterialTheme.typography.bodySmall)
+                }
+                Text(if (tv.name in saved) "Guardado" else "Emparejar", style = MaterialTheme.typography.labelLarge)
             }
         }
     }
@@ -140,9 +130,17 @@ fun Devices(found: Map<String, String>, host: String, typeHost: (String) -> Unit
     Button(pair, primaryAction, enabled = host.isNotEmpty()) { Text("Emparejar por IP") }
 }
 
+/** webOS has no code to type: the TV asks on its own screen. */
+@Composable
+fun Prompt(cancel: () -> Unit) {
+    Header("Acepta en el televisor", "La tele muestra un aviso: elige «Sí» con su control. Tienes un minuto.")
+    CircularProgressIndicator()
+    TextButton(cancel) { Text("Cancelar") }
+}
+
 @Composable
 fun Connecting(cancel: () -> Unit) {
-    Header("Conectando…", "Espera a que el televisor muestre el código.")
+    Header("Conectando…", "Espera a que el televisor responda.")
     CircularProgressIndicator()
     TextButton(cancel) { Text("Cancelar") }
 }

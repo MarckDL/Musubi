@@ -29,6 +29,7 @@ import javax.net.ssl.SSLException
 class Link(val input: InputStream, val output: OutputStream, private val socket: Closeable) : Closeable {
     override fun close() = socket.close()
 }
+data class TvEntry(val id: String, val title: String)
 data class Volume(val level: Int, val max: Int, val muted: Boolean)
 enum class Failure { UNREACHABLE, CONNECTION_LOST, NOT_PAIRED, WRONG_TV, PROTOCOL }
 sealed interface LinkState {
@@ -38,7 +39,15 @@ sealed interface LinkState {
         val isOn: Boolean, val volume: Volume?, val currentApp: String = "", val fieldText: String? = null,
         val voiceBegins: Int = 0,
         val voiceHeard: Int = 0,
+        val vendor: String = "",
+        /** What the TV itself lists; only webOS does. */
+        val apps: List<TvEntry> = emptyList(),
+        val inputs: List<TvEntry> = emptyList(),
+        /** Network card addresses, to wake the TV later; only webOS says them. */
+        val macs: List<String> = emptyList(),
     ) : LinkState
+    /** The TV is showing a prompt that has to be accepted with its own remote. */
+    data object Prompting : LinkState
     data class Waiting(val failure: Failure) : LinkState
     data class Failed(val failure: Failure) : LinkState
 }
@@ -77,9 +86,9 @@ class RemoteController(
     private val retries: () -> Boolean = { true },
     /** Milliseconds from any fixed point. */
     private val now: () -> Long = { System.nanoTime() / 1_000_000 },
-) {
+) : TvRemote {
     private val _state = MutableStateFlow<LinkState>(LinkState.Stopped)
-    val state: StateFlow<LinkState> = _state.asStateFlow()
+    override val state: StateFlow<LinkState> = _state.asStateFlow()
 
     // One writer at a time keeps key presses in order.
     private val writes = io.limitedParallelism(1)
@@ -88,13 +97,13 @@ class RemoteController(
     @Volatile private var session: RemoteSession? = null
 
     @Synchronized
-    fun start() {
+    override fun start() {
         if (job?.isActive == true) return
         job = scope.launch(io) { run() }
     }
 
     @Synchronized
-    fun stop() {
+    override fun stop() {
         job?.cancel()
         job = null
         // Unblocks the pending read. Off the caller's thread: Android forbids network on the main one.
@@ -105,7 +114,7 @@ class RemoteController(
         _state.value = LinkState.Stopped
     }
 
-    fun sendKey(key: RemoteKeyCode, direction: RemoteDirection = RemoteDirection.SHORT) {
+    override fun sendKey(key: RemoteKeyCode, direction: RemoteDirection) {
         val pressed = now()
         write {
             // Better lost than played late: queued presses would go on after the finger left.
@@ -114,7 +123,7 @@ class RemoteController(
         }
     }
 
-    fun launchApp(link: String) = write { it.launchApp(link) }
+    override fun launchApp(link: String) = write { it.launchApp(link) }
 
     fun sendText(text: String) = write { it.sendText(text) }
 
@@ -123,7 +132,7 @@ class RemoteController(
     fun endVoice() = write { it.endVoice() }
 
     /** Makes the TV field read [text]; without a known field it just types it. */
-    fun editText(text: String) {
+    override fun editText(text: String) {
         val current = session ?: return
         val currentLink = link ?: return
         scope.launch(writes) {
@@ -188,7 +197,7 @@ class RemoteController(
                 publish(
                     LinkState.Connected(
                         remote.isOn, remote.volume, remote.currentApp, remote.fieldText,
-                        remote.voiceBegins, remote.voiceHeard,
+                        remote.voiceBegins, remote.voiceHeard, remote.tvVendor,
                     ),
                 )
                 remote.handleNext()

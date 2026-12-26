@@ -70,6 +70,10 @@ fun RemoteScreen(
     launch: (String) -> Unit,
     send: (RemoteKeyCode, RemoteDirection) -> Unit,
     infrared: Boolean = false,
+    /** An LG TV lists its own inputs. */
+    webOs: Boolean = false,
+    /** The TV is not connected but power can still wake it. */
+    canWake: Boolean = false,
     /** Null by infrared, which carries no audio. */
     talk: (() -> Unit)? = null,
 ) {
@@ -86,7 +90,8 @@ fun RemoteScreen(
         hold: Hold = Hold.NONE,
         text: String? = null,
         colors: ButtonColors = ButtonDefaults.filledTonalButtonColors(),
-    ) = RemoteButton(description, icon, text, hold, modifier, colors, enabled) { send(key, it) }
+        usable: Boolean = enabled,
+    ) = RemoteButton(description, icon, text, hold, modifier, colors, usable) { send(key, it) }
 
     /** A button that sits on a surface drawn behind it. */
     @Composable
@@ -114,6 +119,7 @@ fun RemoteScreen(
                     MaterialTheme.colorScheme.tertiaryContainer,
                     MaterialTheme.colorScheme.onTertiaryContainer,
                 ),
+                usable = enabled || canWake,
             )
             // Infrared hears nothing back, so there is no level to show.
             Text(if (infrared) "" else volumeText(connected), style = MaterialTheme.typography.titleMedium)
@@ -121,7 +127,10 @@ fun RemoteScreen(
             if (infrared) {
                 Key(RemoteKeyCode.KEYCODE_TV_INPUT, "Cambiar entrada", Icons.AutoMirrored.Rounded.Input)
             } else {
-                InputMenu(enabled, launch) { send(it, RemoteDirection.SHORT) }
+                val options = if (webOs) connected?.inputs.orEmpty().map { it.title to "input:${it.id}" } else googleInputs
+                InputMenu(enabled, if (webOs) "Inicio" else "Inicio de Google TV", options, launch) {
+                    send(it, RemoteDirection.SHORT)
+                }
             }
         }
 
@@ -192,7 +201,9 @@ private fun passthrough(inputId: String) = "content://android.media.tv/passthrou
 
 private const val VT = "com.vt.source.external/.hdmi.HdmiTvInputService/HW"
 
-private val inputs = listOf(
+private val googleInputs = listOf(
+    // Android's standard channel list URI; the TV key is dropped like the input keys.
+    "TV (canales)" to "content://android.media.tv/channel",
     "HDMI 1" to passthrough(VT + "2"),
     "HDMI 2" to passthrough(VT + "3"),
     "HDMI 3" to passthrough(VT + "4"),
@@ -201,7 +212,13 @@ private val inputs = listOf(
 )
 
 @Composable
-private fun InputMenu(enabled: Boolean, launch: (String) -> Unit, sendKey: (RemoteKeyCode) -> Unit) {
+private fun InputMenu(
+    enabled: Boolean,
+    home: String,
+    inputs: List<Pair<String, String>>,
+    launch: (String) -> Unit,
+    sendKey: (RemoteKeyCode) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         FilledTonalButton(
@@ -216,9 +233,7 @@ private fun InputMenu(enabled: Boolean, launch: (String) -> Unit, sendKey: (Remo
                     choose()
                 },
             )
-            Option("Inicio de Google TV") { sendKey(RemoteKeyCode.KEYCODE_HOME) }
-            // Android's standard channel list URI; the TV key is dropped like the input keys.
-            Option("TV (canales)") { launch("content://android.media.tv/channel") }
+            Option(home) { sendKey(RemoteKeyCode.KEYCODE_HOME) }
             inputs.forEach { (name, link) -> Option(name) { launch(link) } }
         }
     }

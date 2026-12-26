@@ -23,6 +23,12 @@ import androidx.core.content.pm.PackageInfoCompat
 
 /** What the app tells the first time it opens after updating, by versionCode. Every release needs an entry. */
 val NEWS: Map<Int, List<String>> = mapOf(
+    9 to listOf("Televisores LG (webOS) por Wi-Fi, todavía sin probar en uno."),
+    8 to listOf("Guarda varios televisores y cambia entre ellos tocando el nombre de arriba."),
+    7 to listOf(
+        "Infrarrojos también para televisores LG (se elige la marca).",
+        "En una instalación nueva se busca el televisor directamente, sin preguntar antes cómo conectarte.",
+    ),
     3 to listOf("Al actualizar, un aviso te cuenta qué hay de nuevo en Musubi."),
     6 to listOf("Los botones responden antes y ya no se quedan repitiendo."),
     5 to listOf(

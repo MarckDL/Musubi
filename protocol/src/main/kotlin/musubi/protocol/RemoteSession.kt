@@ -33,6 +33,9 @@ class RemoteSession(private val input: InputStream, private val output: OutputSt
         private set
     var isOn = false
         private set
+    /** Maker the TV reports; blank until it sends its configuration. */
+    var tvVendor = ""
+        private set
     var volume: Volume? = null
         private set
     private var activeFeatures = WANTED_FEATURES
@@ -43,6 +46,7 @@ class RemoteSession(private val input: InputStream, private val output: OutputSt
         when {
             message.hasRemoteConfigure() -> {
                 tvFeatures = message.remoteConfigure.code1
+                tvVendor = message.remoteConfigure.deviceInfo.vendor
                 activeFeatures = WANTED_FEATURES and tvFeatures
                 send {
                     setRemoteConfigure(

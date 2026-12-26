@@ -3,6 +3,7 @@ package musubi.protocol
 import com.google.protobuf.MessageLite
 import remote.Remotemessage.RemoteAppInfo
 import remote.Remotemessage.RemoteConfigure
+import remote.Remotemessage.RemoteDeviceInfo
 import remote.Remotemessage.RemoteImeBatchEdit
 import remote.Remotemessage.RemoteImeKeyInject
 import remote.Remotemessage.RemoteImeShowRequest
@@ -41,6 +42,12 @@ class TextTest {
         val out = ByteArrayOutputStream()
         session(out, msg { setRemoteConfigure(RemoteConfigure.newBuilder().setCode1(639)) })
         assertEquals(1 or 2 or 4 or 8 or 32 or 64 or 512, sent(out).single().remoteConfigure.code1)
+    }
+
+    @Test fun `keeps the maker the TV reports`() {
+        val info = RemoteDeviceInfo.newBuilder().setVendor("Hisense")
+        val configure = msg { setRemoteConfigure(RemoteConfigure.newBuilder().setDeviceInfo(info)) }
+        assertEquals("Hisense", session(ByteArrayOutputStream(), configure).tvVendor)
     }
 
     @Test fun `reports the app on screen`() =

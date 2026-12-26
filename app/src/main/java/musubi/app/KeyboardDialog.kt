@@ -32,7 +32,8 @@ import remote.Remotemessage.RemoteKeyCode
 fun KeyboardDialog(
     field: String?,
     editText: (String) -> Unit,
-    searchYouTube: (String) -> Unit,
+    /** Null when the TV cannot be sent a search. */
+    searchYouTube: ((String) -> Unit)?,
     sendKey: (RemoteKeyCode) -> Unit,
     close: () -> Unit,
 ) {
@@ -56,7 +57,7 @@ fun KeyboardDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     if (field != null) "Esto es lo que hay en la tele. Corrígelo y envía."
-                    else "Selecciona un campo de texto en la tele. En YouTube usa «Buscar en YouTube».",
+                    else "Selecciona un campo de texto en la tele; lo que envíes se añade a lo que haya.",
                 )
                 OutlinedTextField(
                     value,
@@ -67,13 +68,15 @@ fun KeyboardDialog(
                     keyboardActions = KeyboardActions(onSend = { send() }),
                 )
                 Row {
-                    TextButton(
-                        {
-                            searchYouTube(value.text)
-                            close()
-                        },
-                        enabled = value.text.isNotBlank(),
-                    ) { Text("Buscar en YouTube") }
+                    if (searchYouTube != null) {
+                        TextButton(
+                            {
+                                searchYouTube(value.text)
+                                close()
+                            },
+                            enabled = value.text.isNotBlank(),
+                        ) { Text("Buscar en YouTube") }
+                    }
                     TextButton({ sendKey(RemoteKeyCode.KEYCODE_ENTER) }) { Text("Enter") }
                 }
             }

@@ -39,15 +39,15 @@ internal class TvApp(
     val confirmed: Boolean = true,
     /** Wordmarks need more room than symbols. */
     val logoSize: Int = 52,
-    /** Infrared command of the app's button on the TV's remote; apps without one cannot be opened that way. */
-    val infrared: Int? = null,
+    /** Infrared command of the app's button on each brand's remote; without one it cannot be opened that way. */
+    val infrared: Map<IrBrand, Int> = emptyMap(),
 )
 
 internal val tvApps = listOf(
-    TvApp("Netflix", "netflix://", "com.netflix.ninja", Color.Black, R.drawable.logo_netflix, Color(0xFFE50914), infrared = 0x2D),
-    TvApp("YouTube", "https://www.youtube.com", "com.google.android.youtube.tv", Color.White, R.drawable.logo_youtube, Color(0xFFFF0000), infrared = 0xAA),
-    TvApp("Prime Video", "https://app.primevideo.com", "com.amazon.amazonvideo.livingroom", Color(0xFF00648F), R.drawable.logo_primevideo, logoSize = 88, infrared = 0xBB),
-    TvApp("Disney+", "https://www.disneyplus.com", "com.disney.disneyplus", Color(0xFF113CCF), R.drawable.logo_disney, logoSize = 84, infrared = 0x6A),
+    TvApp("Netflix", "netflix://", "com.netflix.ninja", Color.Black, R.drawable.logo_netflix, Color(0xFFE50914), infrared = mapOf(IrBrand.HISENSE to 0x2D, IrBrand.LG to 0x56)),
+    TvApp("YouTube", "https://www.youtube.com", "com.google.android.youtube.tv", Color.White, R.drawable.logo_youtube, Color(0xFFFF0000), infrared = mapOf(IrBrand.HISENSE to 0xAA)),
+    TvApp("Prime Video", "https://app.primevideo.com", "com.amazon.amazonvideo.livingroom", Color(0xFF00648F), R.drawable.logo_primevideo, logoSize = 88, infrared = mapOf(IrBrand.HISENSE to 0xBB, IrBrand.LG to 0x5C)),
+    TvApp("Disney+", "https://www.disneyplus.com", "com.disney.disneyplus", Color(0xFF113CCF), R.drawable.logo_disney, logoSize = 84, infrared = mapOf(IrBrand.HISENSE to 0x6A)),
     TvApp("Max", "https://play.max.com", "com.wbd.stream", Color.Black, R.drawable.logo_hbomax),
     TvApp("Crunchyroll", "crunchyroll://", "com.crunchyroll.crunchyroid", Color(0xFFF47521), R.drawable.logo_crunchyroll),
     // The international app (com.cbs.ca) takes its own scheme and needs a path; the US one differs.
@@ -62,21 +62,22 @@ fun AppsScreen(
     link: LinkState,
     visible: List<String>,
     launch: (String) -> Unit,
-    /** Given when controlling by infrared. */
+    /** Given when controlling by infrared, with the [brand] being imitated. */
     sendInfrared: ((Int) -> Unit)? = null,
+    brand: IrBrand = IrBrand.HISENSE,
 ) {
     val connected = link as? LinkState.Connected
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (visible.isEmpty()) Text("Ocultaste todas las apps. Actívalas en Ajustes.")
         val apps = visible.mapNotNull { name -> tvApps.find { it.name == name } }
-            .filter { sendInfrared == null || it.infrared != null }
+            .filter { sendInfrared == null || brand in it.infrared }
         apps.chunked(COLUMNS).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { app ->
                     val onScreen = connected?.currentApp == app.packageName
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Tile(app, onScreen, sendInfrared != null || connected != null) {
-                            if (sendInfrared != null) sendInfrared(app.infrared!!) else launch(app.link)
+                            if (sendInfrared != null) sendInfrared(app.infrared.getValue(brand)) else launch(app.link)
                         }
                         val note = when {
                             onScreen -> "En pantalla"
@@ -106,6 +107,31 @@ fun AppsScreen(
     }
 }
 
+/** The apps an LG TV says it has; the known ones keep their logo. */
+@Composable
+fun TvApps(link: LinkState, launch: (String) -> Unit) {
+    val connected = link as? LinkState.Connected
+    val neutral = MaterialTheme.colorScheme.secondaryContainer
+    val ink = MaterialTheme.colorScheme.onSecondaryContainer
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (connected?.apps.isNullOrEmpty()) Text("El televisor todavía no envió su lista de apps.")
+        connected?.apps.orEmpty().chunked(COLUMNS).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                row.forEach { entry ->
+                    val known = tvApps.find { it.name.equals(entry.title, ignoreCase = true) && it.logo != null }
+                    val app = known ?: TvApp(entry.title, entry.id, entry.id, neutral, tint = ink)
+                    val onScreen = connected?.currentApp == entry.id
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Tile(app, onScreen, enabled = true) { launch(entry.id) }
+                        Text(entry.title, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                    }
+                }
+                repeat(COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
 @Composable
 private fun Tile(app: TvApp, onScreen: Boolean, enabled: Boolean, open: () -> Unit) = Surface(
     onClick = open,
@@ -124,7 +150,7 @@ private fun Tile(app: TvApp, onScreen: Boolean, enabled: Boolean, open: () -> Un
         } else {
             // The name under the tile already reads it out.
             Text(
-                app.name,
+                app.name.take(10),
                 Modifier.clearAndSetSemantics {},
                 color = app.tint,
                 style = MaterialTheme.typography.titleLarge,

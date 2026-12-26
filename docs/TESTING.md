@@ -85,9 +85,41 @@ Para el caso 13: las referencias difieren en la posición del cursor (`len` en P
 | Infrarrojos (prueba de códigos) | Alguna familia cambia el volumen | probada por el usuario (2026-12-25): A, B y C cambian el volumen |
 | Lista de apps en Ajustes | Arrastrar reordena; interruptor oculta; «Restablecer» vuelve al inicio | probada en el celular (2026-12-25) |
 | Modo infrarrojos | Control, touchpad y botones de Netflix, YouTube, Prime y Disney+ sin Wi-Fi | probado por el usuario en el televisor (2026-12-25): todo funciona; Netflix abre con su icono |
-| Elegir Wi-Fi o infrarrojos la primera vez | Solo en celulares con emisor; se pregunta una vez | probada en el celular (2026-12-25) con una instalación limpia |
+| Elegir Wi-Fi o infrarrojos la primera vez (hasta 0.6) | Solo en celulares con emisor; se pregunta una vez | probada en el celular (2026-12-25) con una instalación limpia |
 | Micrófono | La tele escucha y responde a lo dicho | probado por el usuario desde el celular (2026-12-25) |
 | Teclado numérico | Marcar un número cambia al canal | probado por el usuario (2026-12-25) |
 | Botones CH por Wi-Fi | Cambian de canal en la TV en vivo | probado por el usuario (2026-12-25) |
 | Atajo Paramount+ | Abre la app | probado por el usuario (2026-12-25) con `pplusintl://` |
 | Botón mantenido o muy pulsado | No sigue repitiendo al soltar | el usuario y los toques simulados no lo reprodujeron; hay tope de 10 s. Envío inmediato (0.6) sin medir contra el televisor |
+| Arranque 0.7: búsqueda directa, botón de infrarrojos y pregunta de marca | Sin pregunta previa de Wi-Fi/infrarrojos | sin probar en el celular |
+
+## Visita LG (0.7, infrarrojos)
+
+Anotar modelo y versión de webOS. Probar, sin Wi-Fi: encender, apagar, flechas, OK, Atrás, Inicio, menú,
+entrada, volumen, silencio, mantener una flecha, CH, números, Netflix y Prime Video.
+
+## 0.8: varios televisores
+
+| Prueba | Estado |
+|---|---|
+| Actualizar desde 0.7 con la Hisense emparejada: conecta sin código | sin probar |
+| Qué fabricante informa la Hisense (Ajustes > Televisor) | sin probar |
+| Agregar por infrarrojos, cambiar de tele y olvidar solo una | sin probar |
+| «Wi-Fi» en una entrada de infrarrojos la empareja sin duplicarla | sin probar |
+
+## 0.9: LG por Wi-Fi (visita)
+
+Automático: protocolo contra una tele simulada y certificado fijado contra un servidor local. En una LG real
+todo está sin probar. Celular y tele en la misma red.
+
+| Prueba | Estado |
+|---|---|
+| Aparece sola como «LG webOS»; si no, escribir su IP | sin probar |
+| Aviso en la tele: aceptar; y en otra ocasión rechazar (debe decirlo y dejar reintentar) | sin probar |
+| Cerrar y abrir la app: conecta sin aviso | sin probar |
+| Flechas, OK, Atrás, Inicio, menú, volumen, silencio, CH, números, 2× | sin probar |
+| Teclado, apps, entradas, apagar | sin probar |
+| Encender: activar en la tele el encendido desde el móvil o por Wi-Fi, conectar una vez, apagar y pulsar encendido | sin probar |
+| Si algo falla: «Copiar registro de conexión» y anotar modelo y versión de webOS | |
+
+El 2026-12-25 el usuario probó la 0.9 con la Hisense y funciona bien (sin detalle por caso).

@@ -17,11 +17,6 @@ class Settings(context: Context) {
         private set
     var reconnect by mutableStateOf(prefs.getBoolean("reconnect", true))
         private set
-    var infrared by mutableStateOf(prefs.getBoolean("infrared", false))
-        private set
-    /** False until the user picks Wi-Fi or infrared; only phones with an emitter are asked. */
-    var connectionChosen by mutableStateOf(prefs.contains("infrared"))
-        private set
     var appOrder by mutableStateOf(arrange(tvApps.map { it.name }, prefs.getString("order", "").orEmpty().split("\n")))
         private set
     var hiddenApps by mutableStateOf(prefs.getStringSet("hidden", null).orEmpty().toSet())
@@ -47,12 +42,6 @@ class Settings(context: Context) {
     fun setReconnectEnabled(value: Boolean) {
         reconnect = value
         prefs.edit().putBoolean("reconnect", value).apply()
-    }
-
-    fun setInfraredEnabled(value: Boolean) {
-        infrared = value
-        connectionChosen = true
-        prefs.edit().putBoolean("infrared", value).apply()
     }
 
     fun moveApp(name: String, delta: Int) {

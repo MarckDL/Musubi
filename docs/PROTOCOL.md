@@ -89,3 +89,27 @@ No hace falta BouncyCastle: Android Keystore genera el certificado autofirmado.
   sockets. Si se deniega, las conexiones TCP fallan por timeout: comprobarlo antes de conectar.
   [Documentación](https://developer.android.com/privacy-and-security/local-network-permission).
 - Vibración (Fase 5): `VIBRATE`.
+
+## Voz (0.5)
+
+Con la función 8 activa (el televisor declara 639): el celular envía `KEYCODE_SEARCH`, el televisor
+responde `remote_voice_begin{session_id}`, el celular devuelve el mismo id y manda
+`remote_voice_payload` con PCM de 16 bits, 8 kHz, mono, y termina con `remote_voice_end`.
+
+Comprobado en el televisor (MediaTek), igual que en el reporte 49 de androidtvremote2:
+
+- Los bloques deben ser de **20 KB**. Con 8 KB la tele abre el asistente y no reconoce nada.
+- La tele envía `remote_voice_payload{session_id}` cuando oye el final de la frase. Hay que seguir
+  mandando silencio hasta entonces y unos segundos más; cerrar antes cancela la búsqueda.
+
+## Enlaces que la tele no puede abrir
+
+Responde `remote_error` (no es motivo para cortar la conexión) y a veces cierra la conexión ella.
+`market://launch?id=` se rechaza. Paramount+ internacional (`com.cbs.ca`) abre con
+`pplusintl://www.paramountplus.com/browse`; la versión de EE. UU. (`com.cbs.ott`) usa `pplus://`.
+Ambos esquemas salen del manifiesto de cada app.
+
+## Observado el 2026-12-25
+
+Al pasar de Inicio a la TV en vivo, el televisor no informó la app en pantalla a un cliente que solo
+escuchaba (sí los cambios de volumen), por lo que la app no decide nada según la app abierta.

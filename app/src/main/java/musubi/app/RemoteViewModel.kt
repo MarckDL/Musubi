@@ -16,8 +16,11 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import musubi.protocol.Link
 import musubi.protocol.LinkState
 import musubi.protocol.PAIRING_PORT
@@ -25,12 +28,15 @@ import musubi.protocol.RemoteController
 import musubi.protocol.Pairing
 import musubi.protocol.REMOTE_PORT
 import musubi.protocol.connectTls
+import musubi.protocol.finishVoice
 import remote.Remotemessage.RemoteDirection
 import remote.Remotemessage.RemoteKeyCode
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.interfaces.RSAPublicKey
 import javax.net.ssl.SSLSocket
+
+private const val VOICE_WAIT_MS = 2_000L
 
 /** Progress of the one-time pairing; the live connection is [RemoteViewModel.link]. */
 enum class Step { IDLE, CONNECTING, WAITING_CODE }
@@ -131,6 +137,7 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Called when the app leaves the foreground. */
     fun pause() {
+        voice?.cancel()
         controller.stop()
         discovery?.let { nsd.stopServiceDiscovery(it) }
         discovery = null
@@ -185,10 +192,59 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     fun disconnect() = controller.stop()
 
     fun send(key: RemoteKeyCode, direction: RemoteDirection) {
-        if (infrared) irPattern(key, direction)?.let { emit(it) } else controller.sendKey(key, direction)
+        if (infrared) irPattern(key, direction)?.let { emit(it) } else controller.sendKey(networkKey(key), direction)
     }
 
     fun launchApp(link: String) = controller.launchApp(link)
+
+    /** True while the phone's microphone is being sent to the TV. */
+    var listening by mutableStateOf(false)
+        private set
+    private var voice: Job? = null
+    @Volatile private var stopTalking = false
+
+    /** Asks the TV to listen and streams to it; needs the microphone permission. */
+    fun talk() {
+        if (voice?.isActive == true) return
+        val start = link.value as? LinkState.Connected ?: return
+        fun heard() = ((link.value as? LinkState.Connected)?.voiceHeard ?: 0) > start.voiceHeard
+        error = null
+        stopTalking = false
+        voice = viewModelScope.launch {
+            controller.sendKey(RemoteKeyCode.KEYCODE_SEARCH)
+            val opened = withTimeoutOrNull(VOICE_WAIT_MS) {
+                link.first { it is LinkState.Connected && it.voiceBegins > start.voiceBegins }
+            }
+            if (opened == null) {
+                error = "El televisor no abrió el micrófono."
+                return@launch
+            }
+            listening = true
+            try {
+                // Stops by itself when the TV hears the end, like talking to it directly.
+                withContext(Dispatchers.IO) {
+                    recordVoice({ isActive && !stopTalking && !heard() }, controller::sendVoice)
+                }
+                listening = false
+                finishVoice(::heard, controller::sendVoice)
+            } catch (e: Exception) {
+                ensureActive()
+                Log.w("Musubi", e.javaClass.simpleName)
+                error = "No se pudo usar el micrófono."
+            } finally {
+                controller.endVoice()
+                listening = false
+            }
+        }
+    }
+
+    fun finishTalking() {
+        stopTalking = true
+    }
+
+    fun microphoneDenied() {
+        error = "Sin permiso de micrófono no se puede hablar. Actívalo en los ajustes de Android."
+    }
 
     fun editText(text: String) = controller.editText(text)
 

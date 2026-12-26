@@ -34,7 +34,11 @@ enum class Failure { UNREACHABLE, CONNECTION_LOST, NOT_PAIRED, WRONG_TV, PROTOCO
 sealed interface LinkState {
     data object Stopped : LinkState
     data object Connecting : LinkState
-    data class Connected(val isOn: Boolean, val volume: Volume?, val currentApp: String = "", val fieldText: String? = null) : LinkState
+    data class Connected(
+        val isOn: Boolean, val volume: Volume?, val currentApp: String = "", val fieldText: String? = null,
+        val voiceBegins: Int = 0,
+        val voiceHeard: Int = 0,
+    ) : LinkState
     data class Waiting(val failure: Failure) : LinkState
     data class Failed(val failure: Failure) : LinkState
 }
@@ -104,6 +108,10 @@ class RemoteController(
 
     fun sendText(text: String) = write { it.sendText(text) }
 
+    fun sendVoice(samples: ByteArray) = write { it.sendVoice(samples) }
+
+    fun endVoice() = write { it.endVoice() }
+
     /** Makes the TV field read [text]; without a known field it just types it. */
     fun editText(text: String) {
         val current = session ?: return
@@ -167,7 +175,12 @@ class RemoteController(
             session = remote
             onConnected()
             while (true) {
-                publish(LinkState.Connected(remote.isOn, remote.volume, remote.currentApp, remote.fieldText))
+                publish(
+                    LinkState.Connected(
+                        remote.isOn, remote.volume, remote.currentApp, remote.fieldText,
+                        remote.voiceBegins, remote.voiceHeard,
+                    ),
+                )
                 remote.handleNext()
             }
         } finally {

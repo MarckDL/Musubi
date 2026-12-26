@@ -39,6 +39,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -200,7 +201,27 @@ class MainActivity : ComponentActivity() {
         when (tab) {
             Tab.CONTROL -> {
                 var typing by rememberSaveable { mutableStateOf(false) }
-                RemoteScreen(link, openKeyboard = { typing = true }, launch = vm::launchApp, send = vm::send)
+                val microphone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+                    if (it) vm.talk() else vm.microphoneDenied()
+                }
+                RemoteScreen(
+                    link,
+                    openKeyboard = { typing = true },
+                    launch = vm::launchApp,
+                    send = vm::send,
+                    talk = {
+                        val granted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                        if (granted) vm.talk() else microphone.launch(Manifest.permission.RECORD_AUDIO)
+                    },
+                )
+                if (vm.listening) {
+                    AlertDialog(
+                        onDismissRequest = vm::finishTalking,
+                        title = { Text("Escuchando…") },
+                        text = { Text("Habla ahora; se cierra sola cuando terminas. Tu voz va al televisor y no se guarda.") },
+                        confirmButton = { TextButton(vm::finishTalking) { Text("Listo") } },
+                    )
+                }
                 if (typing) {
                     KeyboardDialog(
                         field = (link as? LinkState.Connected)?.fieldText,

@@ -27,6 +27,11 @@ class InfraredTest {
         assertNull(irPattern(RemoteKeyCode.KEYCODE_DPAD_CENTER, RemoteDirection.END_LONG))
     }
 
+    @Test fun `digits are the commands of the same number`() {
+        assertArrayEquals(irCommand(0x00), irPattern(RemoteKeyCode.KEYCODE_0, RemoteDirection.SHORT))
+        assertArrayEquals(irCommand(0x07), irPattern(RemoteKeyCode.KEYCODE_7, RemoteDirection.SHORT))
+    }
+
     @Test fun `a long press follows the frame with repeat codes every 108 ms`() {
         val frame = necPattern(0x00, 0xBF, 0x15, 0xEA)
         val held = irPattern(RemoteKeyCode.KEYCODE_DPAD_CENTER, RemoteDirection.START_LONG)!!

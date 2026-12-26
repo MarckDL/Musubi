@@ -73,7 +73,6 @@ Para el caso 13: las referencias difieren en la posición del cursor (`len` en P
 | Reconexión automática desactivada | Un solo intento y botón «Reconectar ahora» | cubierto por pruebas; sin probar en el televisor |
 | Olvidar televisor | Pide confirmación | implementado, sin probar |
 | Letra grande (1,3) | Todo usable | probada en el celular (2026-12-25): se lee bien; Control requiere desplazar |
-| TalkBack | Todo usable | sin probar |
 | APK release | Conecta y se ve igual que debug | probada en el celular (2026-12-25): conecta, muestra estado y volumen; emparejar con release sin probar |
 | Logo de Disney+ | Se ve en su tarjeta | probada en el celular (2026-12-25) |
 | Actualizar desde la app | Busca, descarga e instala | probada en el celular (2026-12-25): de 0.1 a 0.2 y de 0.2 a 0.3, confirmado por el usuario |
@@ -84,6 +83,10 @@ Para el caso 13: las referencias difieren en la posición del cursor (`len` en P
 | Sacar color de una imagen | Ofrece los colores de la foto | cálculo cubierto por pruebas; selector de fotos sin probar |
 | Aviso de versión nueva al abrir | Sale si hay una versión mayor; «Después» no la repite | probada en el celular (2026-12-25) con copia temporal: muestra la 0.3 y «Después» no la repite |
 | Infrarrojos (prueba de códigos) | Alguna familia cambia el volumen | probada por el usuario (2026-12-25): A, B y C cambian el volumen |
-| Lista de apps en Ajustes | Arrastrar reordena; interruptor oculta; «Restablecer» vuelve al inicio | probada en el celular (2026-12-25); TalkBack sin probar |
+| Lista de apps en Ajustes | Arrastrar reordena; interruptor oculta; «Restablecer» vuelve al inicio | probada en el celular (2026-12-25) |
 | Modo infrarrojos | Control, touchpad y botones de Netflix, YouTube, Prime y Disney+ sin Wi-Fi | probado por el usuario en el televisor (2026-12-25): todo funciona; Netflix abre con su icono |
 | Elegir Wi-Fi o infrarrojos la primera vez | Solo en celulares con emisor; se pregunta una vez | probada en el celular (2026-12-25) con una instalación limpia |
+| Micrófono | La tele escucha y responde a lo dicho | probado por el usuario desde el celular (2026-12-25) |
+| Teclado numérico | Marcar un número cambia al canal | probado por el usuario (2026-12-25) |
+| Botones CH por Wi-Fi | Cambian de canal en la TV en vivo | probado por el usuario (2026-12-25) |
+| Atajo Paramount+ | Abre la app | probado por el usuario (2026-12-25) con `pplusintl://` |

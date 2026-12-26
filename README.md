@@ -40,6 +40,9 @@ Televisor de referencia: Hisense «SmartTV 4K FFM», Android TV 12.
 | Atajos a apps | probados Max y Crunchyroll; Netflix, YouTube, Prime y Disney+ sin reporte; Spotify no instalado |
 | Ajustes, colores y tema | vistos en parte en el celular |
 | Encendido, canales, Atrás | sin probar |
+| Micrófono (se cierra solo al terminar de hablar) | probado |
+| Teclado numérico y botones CH para cambiar canal | probados por Wi-Fi |
+| Paramount+ (versión internacional) | probado |
 | Modo infrarrojos | probado |
 | Televisor apagado o con otra IP | programada, sin probar en el televisor |
 | Panel de entradas del televisor y unidad USB | no soportadas |

@@ -37,7 +37,8 @@ private val irCommands = mapOf(
     RemoteKeyCode.KEYCODE_CHANNEL_UP to 0x4A,
     RemoteKeyCode.KEYCODE_CHANNEL_DOWN to 0x4B,
     RemoteKeyCode.KEYCODE_MEDIA_FAST_FORWARD to 0x59,
-)
+    // Digit n is command n.
+) + (0..9).associate { RemoteKeyCode.forNumber(RemoteKeyCode.KEYCODE_0_VALUE + it) to it }
 
 private const val PERIOD_US = 108_000
 private const val REPEATS = 7

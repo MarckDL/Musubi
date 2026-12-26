@@ -1,5 +1,6 @@
 package musubi.protocol
 
+import com.google.protobuf.ByteString
 import remote.Remotemessage.RemoteAppLinkLaunchRequest
 import remote.Remotemessage.RemoteConfigure
 import remote.Remotemessage.RemoteDeviceInfo
@@ -12,12 +13,18 @@ import remote.Remotemessage.RemoteKeyInject
 import remote.Remotemessage.RemoteMessage
 import remote.Remotemessage.RemotePingResponse
 import remote.Remotemessage.RemoteSetActive
+import remote.Remotemessage.RemoteVoiceBegin
+import remote.Remotemessage.RemoteVoiceEnd
+import remote.Remotemessage.RemoteVoicePayload
 import java.io.EOFException
 import java.io.InputStream
 import java.io.OutputStream
 
-// PING | KEY | IME | POWER | VOLUME | APP_LINK. IME is what allows typing and reports the app on screen.
-private const val WANTED_FEATURES = 1 or 2 or 4 or 32 or 64 or 512
+// PING | KEY | IME | VOICE | POWER | VOLUME | APP_LINK. IME is what allows typing and reports the app on screen.
+private const val WANTED_FEATURES = 1 or 2 or 4 or 8 or 32 or 64 or 512
+
+// The protocol allows 8 to 20 KB, but MediaTek TVs recognize nothing from pieces under 20 KB.
+const val VOICE_CHUNK = 20 * 1024
 
 /** Control session (port 6466). */
 class RemoteSession(private val input: InputStream, private val output: OutputStream) {
@@ -71,9 +78,41 @@ class RemoteSession(private val input: InputStream, private val output: OutputSt
                 if (!hasImeCounter) imeCounter = it.imeCounter
                 if (!hasFieldCounter) fieldCounter = it.fieldCounter
             }
-            message.hasRemoteError() -> throw ProtocolException("El TV devolvió un error")
+            // The TV's answer to KEYCODE_SEARCH; it listens once the same id comes back.
+            message.hasRemoteVoicePayload() -> voiceHeard++
+            message.hasRemoteVoiceBegin() -> {
+                val id = message.remoteVoiceBegin.sessionId
+                send { setRemoteVoiceBegin(RemoteVoiceBegin.newBuilder().setSessionId(id)) }
+                voiceSession = id
+                voiceBegins++
+            }
+            // remote_error falls through: the TV refused one request (a link it cannot open), not the session.
         }
         return message
+    }
+
+    /** How many times the TV has opened its microphone on this connection. */
+    var voiceBegins = 0
+        private set
+    /** How many times the TV has said it heard the end of what was spoken. */
+    @Volatile var voiceHeard = 0
+        private set
+    @Volatile private var voiceSession: Int? = null
+
+    /** 16-bit mono PCM at 8 kHz, in pieces of 20 KB (see [VOICE_CHUNK]); dropped unless the TV is listening. */
+    fun sendVoice(samples: ByteArray) {
+        val id = voiceSession ?: return
+        send {
+            setRemoteVoicePayload(
+                RemoteVoicePayload.newBuilder().setSessionId(id).setSamples(ByteString.copyFrom(samples)),
+            )
+        }
+    }
+
+    fun endVoice() {
+        val id = voiceSession ?: return
+        voiceSession = null
+        send { setRemoteVoiceEnd(RemoteVoiceEnd.newBuilder().setSessionId(id)) }
     }
 
     fun awaitStart() {

@@ -6,6 +6,8 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Dialpad
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -68,9 +70,12 @@ fun RemoteScreen(
     launch: (String) -> Unit,
     send: (RemoteKeyCode, RemoteDirection) -> Unit,
     infrared: Boolean = false,
+    /** Null by infrared, which carries no audio. */
+    talk: (() -> Unit)? = null,
 ) {
     val connected = link as? LinkState.Connected
     val enabled = infrared || connected != null
+    var typingNumber by remember { mutableStateOf(false) }
 
     @Composable
     fun Key(
@@ -143,6 +148,11 @@ fun RemoteScreen(
         Spread {
             Key(RemoteKeyCode.KEYCODE_BACK, "Atrás", Icons.AutoMirrored.Rounded.ArrowBack)
             Key(RemoteKeyCode.KEYCODE_HOME, "Inicio", Icons.Rounded.Home)
+            if (talk != null) {
+                FilledTonalButton(
+                    talk, Modifier.size(64.dp), enabled, CircleShape, contentPadding = PaddingValues(0.dp),
+                ) { Icon(Icons.Rounded.Mic, "Hablar al televisor", Modifier.size(28.dp)) }
+            }
             if (infrared) {
                 Key(RemoteKeyCode.KEYCODE_MENU, "Menú", Icons.Rounded.Menu)
             } else {
@@ -158,10 +168,13 @@ fun RemoteScreen(
                 Text("VOL", style = MaterialTheme.typography.labelMedium)
                 Key(RemoteKeyCode.KEYCODE_VOLUME_DOWN, "Bajar volumen", Icons.Rounded.Remove, it, Hold.REPEAT, colors = flat())
             }
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Key(RemoteKeyCode.KEYCODE_VOLUME_MUTE, "Silenciar", Icons.AutoMirrored.Rounded.VolumeOff)
                 // OK already pauses and resumes; arrows seek. On this TV fast-forward plays at 2x.
                 Key(RemoteKeyCode.KEYCODE_MEDIA_FAST_FORWARD, "Velocidad 2×", text = "2×")
+                FilledTonalButton(
+                    { typingNumber = true }, Modifier.size(64.dp), enabled, CircleShape, contentPadding = PaddingValues(0.dp),
+                ) { Icon(Icons.Rounded.Dialpad, "Marcar un canal", Modifier.size(28.dp)) }
             }
             Pill {
                 Key(RemoteKeyCode.KEYCODE_CHANNEL_UP, "Canal siguiente", Icons.Rounded.KeyboardArrowUp, it, Hold.REPEAT, colors = flat())
@@ -170,6 +183,7 @@ fun RemoteScreen(
             }
         }
     }
+    if (typingNumber) NumberPad({ send(it, RemoteDirection.SHORT) }) { typingNumber = false }
 }
 
 // The TV's remote service drops the input key codes and its input panel cannot be opened from the

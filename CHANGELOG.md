@@ -1,5 +1,13 @@
 # Cambios
 
+## 0.5 (2026-12-25)
+
+- Micrófono para hablar al televisor (solo Wi-Fi; pide permiso la primera vez); se cierra solo al terminar la frase.
+- Teclado numérico para marcar canales.
+- Los botones CH envían arriba y abajo por Wi-Fi, que es como la TV en vivo cambia de canal.
+- Paramount+ entre las apps (versión internacional).
+- Un enlace que el televisor no puede abrir ya no corta la conexión.
+
 ## 0.4 (2026-12-25)
 
 - Al abrirse, la app avisa si hay una versión nueva; «Después» no vuelve a ofrecer esa versión.

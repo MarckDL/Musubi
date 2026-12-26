@@ -37,10 +37,10 @@ private val focus = msg {
 }
 
 class TextTest {
-    @Test fun `asks for the IME feature`() {
+    @Test fun `asks for the IME and voice features`() {
         val out = ByteArrayOutputStream()
         session(out, msg { setRemoteConfigure(RemoteConfigure.newBuilder().setCode1(639)) })
-        assertEquals(1 or 2 or 4 or 32 or 64 or 512, sent(out).single().remoteConfigure.code1)
+        assertEquals(1 or 2 or 4 or 8 or 32 or 64 or 512, sent(out).single().remoteConfigure.code1)
     }
 
     @Test fun `reports the app on screen`() =

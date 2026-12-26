@@ -50,6 +50,8 @@ internal val tvApps = listOf(
     TvApp("Disney+", "https://www.disneyplus.com", "com.disney.disneyplus", Color(0xFF113CCF), R.drawable.logo_disney, logoSize = 84, infrared = 0x6A),
     TvApp("Max", "https://play.max.com", "com.wbd.stream", Color.Black, R.drawable.logo_hbomax),
     TvApp("Crunchyroll", "crunchyroll://", "com.crunchyroll.crunchyroid", Color(0xFFF47521), R.drawable.logo_crunchyroll),
+    // The international app (com.cbs.ca) takes its own scheme and needs a path; the US one differs.
+    TvApp("Paramount+", "pplusintl://www.paramountplus.com/browse", "com.cbs.ca", Color(0xFF0064FF), R.drawable.logo_paramount),
     TvApp("Spotify", "https://open.spotify.com", "com.spotify.tv.android", Color(0xFF121212), R.drawable.logo_spotify, Color(0xFF1ED760), confirmed = false),
 )
 

@@ -1,5 +1,6 @@
 package musubi.protocol
 
+import kotlinx.coroutines.runBlocking
 import remote.Remotemessage.RemoteKeyCode
 import java.io.File
 import java.security.KeyStore
@@ -51,7 +52,7 @@ fun main(args: Array<String>) {
                 }
             }
         }
-        // Diagnostics: prints what the TV says and takes "text ...", "key DEL" or "app <link>" lines.
+        // Diagnostics: prints what the TV says and takes "text ...", "key DEL" or "app <link>" or "voice <file.pcm>" lines.
         "watch" -> {
             val tv = store.getCertificate("tv") as X509Certificate? ?: error("Primero hay que emparejar")
             connectTls(host, REMOTE_PORT, keys, tv).use { socket ->
@@ -69,6 +70,22 @@ fun main(args: Array<String>) {
                         "text" -> session.sendText(value)
                         "key" -> session.sendKey(RemoteKeyCode.valueOf("KEYCODE_$value"))
                         "app" -> session.launchApp(value)
+                        // Raw 16-bit mono PCM at 8 kHz, spoken to the TV the way the app does it.
+                        "voice" -> {
+                            val before = session.voiceBegins
+                            session.sendKey(RemoteKeyCode.KEYCODE_SEARCH)
+                            for (i in 1..30) if (session.voiceBegins == before) Thread.sleep(100)
+                            println("sesión de voz: ${session.voiceBegins > before}")
+                            val heard = session.voiceHeard
+                            fun stream(data: ByteArray) {
+                                session.sendVoice(data.copyOf(VOICE_CHUNK))
+                                Thread.sleep(640)
+                            }
+                            File(value).readBytes().asSequence().chunked(VOICE_CHUNK).forEach { stream(it.toByteArray()) }
+                            runBlocking { finishVoice({ session.voiceHeard > heard }, session::sendVoice) }
+                            println("la tele oyó el final: ${session.voiceHeard > heard}")
+                            session.endVoice()
+                        }
                     }
                     println(">> $line")
                 }

@@ -81,7 +81,7 @@ Para el caso 13: las referencias difieren en la posición del cursor (`len` en P
 | Instalar en otro celular y emparejar con release | Controla el televisor | sin probar |
 | Elegir color (muestras y barra de tono) | Cambia toda la app y se conserva | muestras probadas en el celular (2026-12-25); barra sin probar |
 | Sacar color de una imagen | Ofrece los colores de la foto | cálculo cubierto por pruebas; selector de fotos sin probar |
-| Aviso de versión nueva al abrir | Sale si hay una versión mayor; «Después» no la repite | probada en el celular (2026-12-25) con copia temporal: muestra la 0.3 y «Después» no la repite |
+| Aviso de versión nueva al abrir | Sale si hay una versión mayor; «Después» no la repite | confirmado por el usuario con la 0.5 (2026-12-25) |
 | Infrarrojos (prueba de códigos) | Alguna familia cambia el volumen | probada por el usuario (2026-12-25): A, B y C cambian el volumen |
 | Lista de apps en Ajustes | Arrastrar reordena; interruptor oculta; «Restablecer» vuelve al inicio | probada en el celular (2026-12-25) |
 | Modo infrarrojos | Control, touchpad y botones de Netflix, YouTube, Prime y Disney+ sin Wi-Fi | probado por el usuario en el televisor (2026-12-25): todo funciona; Netflix abre con su icono |
@@ -90,3 +90,4 @@ Para el caso 13: las referencias difieren en la posición del cursor (`len` en P
 | Teclado numérico | Marcar un número cambia al canal | probado por el usuario (2026-12-25) |
 | Botones CH por Wi-Fi | Cambian de canal en la TV en vivo | probado por el usuario (2026-12-25) |
 | Atajo Paramount+ | Abre la app | probado por el usuario (2026-12-25) con `pplusintl://` |
+| Botón mantenido o muy pulsado | No sigue repitiendo al soltar | el usuario y los toques simulados no lo reprodujeron; hay tope de 10 s. Envío inmediato (0.6) sin medir contra el televisor |

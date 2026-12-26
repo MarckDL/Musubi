@@ -59,6 +59,8 @@ fun classify(error: Throwable): Failure {
     }
 }
 
+/** How long a press may wait to be sent before it no longer means anything. */
+const val STALE_KEY_MS = 400L
 private const val FIRST_RETRY_MS = 1_000L
 private const val MAX_RETRY_MS = 30_000L
 private const val DELETE_EVERY_MS = 20L
@@ -73,6 +75,8 @@ class RemoteController(
     private val open: () -> Link,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val retries: () -> Boolean = { true },
+    /** Milliseconds from any fixed point. */
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     private val _state = MutableStateFlow<LinkState>(LinkState.Stopped)
     val state: StateFlow<LinkState> = _state.asStateFlow()
@@ -101,8 +105,14 @@ class RemoteController(
         _state.value = LinkState.Stopped
     }
 
-    fun sendKey(key: RemoteKeyCode, direction: RemoteDirection = RemoteDirection.SHORT) =
-        write { it.sendKey(key, direction) }
+    fun sendKey(key: RemoteKeyCode, direction: RemoteDirection = RemoteDirection.SHORT) {
+        val pressed = now()
+        write {
+            // Better lost than played late: queued presses would go on after the finger left.
+            // A long press and its release always go, or the TV would keep the key down.
+            if (direction != RemoteDirection.SHORT || now() - pressed <= STALE_KEY_MS) it.sendKey(key, direction)
+        }
+    }
 
     fun launchApp(link: String) = write { it.launchApp(link) }
 

@@ -1,5 +1,10 @@
 # Cambios
 
+## 0.6 (2026-12-25)
+
+- Las pulsaciones salen al instante y las que se atrasan más de 0,4 s se descartan.
+- Un botón mantenido deja de repetir a los 10 segundos.
+
 ## 0.5 (2026-12-25)
 
 - Micrófono para hablar al televisor (solo Wi-Fi; pide permiso la primera vez); se cierra solo al terminar la frase.

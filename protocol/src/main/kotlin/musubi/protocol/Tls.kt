@@ -31,7 +31,11 @@ fun connectTls(host: String, port: Int, keys: Array<KeyManager>, pinned: X509Cer
         override fun getAcceptedIssuers() = emptyArray<X509Certificate>()
     }
     val context = SSLContext.getInstance("TLS").apply { init(keys, arrayOf(trust), null) }
-    val plain = Socket().apply { connect(InetSocketAddress(host, port), 5_000) }
+    val plain = Socket().apply {
+        // Key presses are tiny: without this each can wait for the previous one to be acknowledged.
+        tcpNoDelay = true
+        connect(InetSocketAddress(host, port), 5_000)
+    }
     return try {
         (context.socketFactory.createSocket(plain, host, port, true) as SSLSocket).apply {
             // The TV pings every 5 s; 16 s of silence means the link is gone.

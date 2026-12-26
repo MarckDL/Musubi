@@ -24,6 +24,7 @@ import androidx.core.content.pm.PackageInfoCompat
 /** What the app tells the first time it opens after updating, by versionCode. Every release needs an entry. */
 val NEWS: Map<Int, List<String>> = mapOf(
     3 to listOf("Al actualizar, un aviso te cuenta qué hay de nuevo en Musubi."),
+    6 to listOf("Los botones responden antes y ya no se quedan repitiendo."),
     5 to listOf(
         "Habla con el televisor desde el botón de micrófono (por Wi-Fi).",
         "Teclado numérico para ir a un canal por su número.",

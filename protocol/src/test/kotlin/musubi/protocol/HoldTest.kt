@@ -32,6 +32,13 @@ class HoldTest {
         assertEquals(true, held)
     }
 
+    @Test fun `stops repeating after ten seconds even if no release ever comes`() = runTest {
+        val press = launch { holdKey(longPress = false, onHeld = { held = true }, send = sent::add) }
+        advanceTimeBy(60_000)
+        assertEquals(80, sent.size)
+        assertEquals(true, press.isCompleted)
+    }
+
     @Test fun `long press starts once and ends on release`() = runTest {
         val press = launch { holdKey(longPress = true, onHeld = { held = true }, send = sent::add) }
         advanceTimeBy(2_000)

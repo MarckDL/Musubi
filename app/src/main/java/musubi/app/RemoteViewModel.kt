@@ -5,6 +5,7 @@ import android.hardware.ConsumerIrManager
 import android.net.Uri
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
+import android.os.SystemClock
 import android.util.Base64
 import android.util.Log
 import androidx.compose.runtime.getValue
@@ -27,6 +28,7 @@ import musubi.protocol.PAIRING_PORT
 import musubi.protocol.RemoteController
 import musubi.protocol.Pairing
 import musubi.protocol.REMOTE_PORT
+import musubi.protocol.STALE_KEY_MS
 import musubi.protocol.connectTls
 import musubi.protocol.finishVoice
 import remote.Remotemessage.RemoteDirection
@@ -93,7 +95,10 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun emit(pattern: IntArray) {
+        val pressed = SystemClock.elapsedRealtime()
         viewModelScope.launch(irQueue) {
+            // A slow emitter must not pile up repeats that play after the finger left.
+            if (SystemClock.elapsedRealtime() - pressed > STALE_KEY_MS) return@launch
             // Some phones reject the frequency or have no working emitter.
             runCatching { blaster?.transmit(IR_CARRIER_HZ, pattern) }
         }

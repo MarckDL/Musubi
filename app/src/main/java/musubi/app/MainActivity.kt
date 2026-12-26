@@ -15,6 +15,14 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -175,46 +183,60 @@ class MainActivity : ComponentActivity() {
                     if (vm.hasInfrared && vm.linking == null) TextButton(vm::askBrand) { Text("Agregar por infrarrojos") }
                 }
             }
-            // Each tab starts at its own top.
-            val scroll = remember(tab) { ScrollState(0) }
-            Column(
-                // A phone-wide column, centred on tablets and in landscape.
-                Modifier.fillMaxSize().padding(padding).verticalScroll(scroll)
-                    .wrapContentWidth().widthIn(max = 480.dp).fillMaxWidth().padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                if (tv == null && vm.choosingBrand != null) {
-                    BackHandler(onBack = vm::cancelBrand)
-                    ChooseBrand(suggestedBrand(vm.tvs), vm::chooseBrand, vm::cancelBrand)
-                    return@Column
-                }
-                if (pairing) BackHandler(onBack = vm::stopAdding)
-                if (vm.infrared && !pairing) {
-                    Infrared(vm, tab)
-                    return@Column
-                }
-                // Infrared needs no network, so it is offered before the permission too.
-                val otherWays: @Composable () -> Unit = {
-                    if (vm.hasInfrared && vm.linking == null) TextButton(vm::askBrand) { Text("Usar infrarrojos, sin Wi-Fi") }
-                    if (vm.adding) TextButton(vm::stopAdding) { Text("Volver") }
-                }
-                if (!allowed) {
-                    Permission { ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }
-                    otherWays()
-                    return@Column
-                }
-                vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                when {
-                    vm.step == Step.CONNECTING -> Connecting(vm::cancel)
-                    vm.step == Step.WAITING_CODE -> Code(vm::submitCode, vm::cancel)
-                    vm.step == Step.WAITING_PROMPT -> Prompt(vm::cancel)
-                    !pairing && vm.current?.cert != null -> Paired(vm, tab)
-                    else -> {
-                        val saved = vm.tvs.mapNotNullTo(mutableSetOf()) { tv -> tv.name.takeIf { tv.cert != null } }
-                        Devices(vm.found, saved, vm.host, { vm.host = it }, vm::pair, vm::choose)
+            // The page slides a little towards the tab picked while it fades; the bar stays put.
+            AnimatedContent(
+                tab,
+                transitionSpec = {
+                    val side = if (targetState.ordinal > initialState.ordinal) 1 else -1
+                    val enter = fadeIn(tween(240, delayMillis = 60)) +
+                        slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { side * it / 10 }
+                    val exit = fadeOut(tween(120)) +
+                        slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { -side * it / 10 }
+                    enter togetherWith exit
+                },
+                label = "tab",
+            ) { tab ->
+                // Each tab starts at its own top.
+                Column(
+                    // A phone-wide column, centred on tablets and in landscape.
+                    Modifier.fillMaxSize().padding(padding).verticalScroll(remember { ScrollState(0) })
+                        .wrapContentWidth().widthIn(max = 480.dp).fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = if (tab == Tab.CONTROL) 8.dp else 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (tab == Tab.CONTROL) 10.dp else 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (tv == null && vm.choosingBrand != null) {
+                        BackHandler(onBack = vm::cancelBrand)
+                        ChooseBrand(suggestedBrand(vm.tvs), vm::chooseBrand, vm::cancelBrand)
+                        return@Column
+                    }
+                    if (pairing) BackHandler(onBack = vm::stopAdding)
+                    if (vm.infrared && !pairing) {
+                        Infrared(vm, tab)
+                        return@Column
+                    }
+                    // Infrared needs no network, so it is offered before the permission too.
+                    val otherWays: @Composable () -> Unit = {
+                        if (vm.hasInfrared && vm.linking == null) TextButton(vm::askBrand) { Text("Usar infrarrojos, sin Wi-Fi") }
+                        if (vm.adding) TextButton(vm::stopAdding) { Text("Volver") }
+                    }
+                    if (!allowed) {
+                        Permission { ask.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }
                         otherWays()
-                        if (vm.error != null && vm.connectionLogText().isNotEmpty()) CopyLog(vm)
+                        return@Column
+                    }
+                    vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    when {
+                        vm.step == Step.CONNECTING -> Connecting(vm::cancel)
+                        vm.step == Step.WAITING_CODE -> Code(vm::submitCode, vm::cancel)
+                        vm.step == Step.WAITING_PROMPT -> Prompt(vm::cancel)
+                        !pairing && vm.current?.cert != null -> Paired(vm, tab)
+                        else -> {
+                            val saved = vm.tvs.mapNotNullTo(mutableSetOf()) { tv -> tv.name.takeIf { tv.cert != null } }
+                            Devices(vm.found, saved, vm.host, { vm.host = it }, vm::pair, vm::choose)
+                            otherWays()
+                            if (vm.error != null && vm.connectionLogText().isNotEmpty()) CopyLog(vm)
+                        }
                     }
                 }
             }

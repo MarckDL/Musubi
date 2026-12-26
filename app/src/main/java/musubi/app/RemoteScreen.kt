@@ -18,6 +18,10 @@ import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.Surface
@@ -39,8 +43,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -109,7 +111,8 @@ fun RemoteScreen(
 
     Column(
         Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        // Tight enough for the whole remote to fit a common phone without scrolling.
+        verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spread {
@@ -135,7 +138,7 @@ fun RemoteScreen(
         }
 
         // The direction wheel: four arrows on a disc with OK in the middle.
-        Box(Modifier.size(280.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)) {
+        Box(Modifier.size(272.dp).background(MaterialTheme.colorScheme.secondaryContainer, CircleShape)) {
             @Composable
             fun Arrow(key: RemoteKeyCode, name: String, icon: ImageVector, at: Alignment) =
                 Key(key, name, icon, Modifier.align(at).size(84.dp), Hold.REPEAT, colors = flat())
@@ -177,12 +180,13 @@ fun RemoteScreen(
                 Text("VOL", style = MaterialTheme.typography.labelMedium)
                 Key(RemoteKeyCode.KEYCODE_VOLUME_DOWN, "Bajar volumen", Icons.Rounded.Remove, it, Hold.REPEAT, colors = flat())
             }
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Key(RemoteKeyCode.KEYCODE_VOLUME_MUTE, "Silenciar", Icons.AutoMirrored.Rounded.VolumeOff)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val small = Modifier.size(56.dp)
+                Key(RemoteKeyCode.KEYCODE_VOLUME_MUTE, "Silenciar", Icons.AutoMirrored.Rounded.VolumeOff, small)
                 // OK already pauses and resumes; arrows seek. On this TV fast-forward plays at 2x.
-                Key(RemoteKeyCode.KEYCODE_MEDIA_FAST_FORWARD, "Velocidad 2×", text = "2×")
+                Key(RemoteKeyCode.KEYCODE_MEDIA_FAST_FORWARD, "Velocidad 2×", modifier = small, text = "2×")
                 FilledTonalButton(
-                    { typingNumber = true }, Modifier.size(64.dp), enabled, CircleShape, contentPadding = PaddingValues(0.dp),
+                    { typingNumber = true }, small, enabled, CircleShape, contentPadding = PaddingValues(0.dp),
                 ) { Icon(Icons.Rounded.Dialpad, "Marcar un canal", Modifier.size(28.dp)) }
             }
             Pill {
@@ -224,17 +228,23 @@ private fun InputMenu(
         FilledTonalButton(
             { open = true }, Modifier.size(64.dp), enabled, CircleShape, contentPadding = PaddingValues(0.dp),
         ) { Icon(Icons.AutoMirrored.Rounded.Input, "Cambiar entrada", Modifier.size(28.dp)) }
-        DropdownMenu(open, { open = false }) {
-            @Composable
-            fun Option(name: String, choose: () -> Unit) = DropdownMenuItem(
-                { Text(name) },
-                {
-                    open = false
-                    choose()
-                },
-            )
-            Option(home) { sendKey(RemoteKeyCode.KEYCODE_HOME) }
-            inputs.forEach { (name, link) -> Option(name) { launch(link) } }
+        if (open) {
+            FloatingMenu({ open = false }) {
+                Text(
+                    "Cambiar entrada",
+                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp).semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                @Composable
+                fun Option(name: String, choose: () -> Unit) = Item(
+                    Modifier.clickable(role = Role.Button) {
+                        open = false
+                        choose()
+                    },
+                ) { Text(name) }
+                Option(home) { sendKey(RemoteKeyCode.KEYCODE_HOME) }
+                inputs.forEach { (name, link) -> Option(name) { launch(link) } }
+            }
         }
     }
 }

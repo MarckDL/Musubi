@@ -115,7 +115,7 @@ fun TvMenu(tvs: List<SavedTv>, currentId: String?, select: (String) -> Unit, add
     }
 
 @Composable
-private fun Item(action: Modifier, content: @Composable () -> Unit) = Row(
+fun Item(action: Modifier, content: @Composable () -> Unit) = Row(
     action.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 20.dp),
     horizontalArrangement = Arrangement.spacedBy(16.dp),
     verticalAlignment = Alignment.CenterVertically,

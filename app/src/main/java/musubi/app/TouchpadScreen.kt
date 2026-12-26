@@ -6,7 +6,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -36,7 +42,7 @@ fun TouchpadScreen(enabled: Boolean, send: (RemoteKeyCode) -> Unit) {
     }
 
     Surface(
-        Modifier.fillMaxWidth().height(520.dp)
+        Modifier.fillMaxWidth().height(500.dp)
             .semantics {
                 contentDescription = "Touchpad. Toca para confirmar; las flechas están en Control."
                 onClick { current(RemoteKeyCode.KEYCODE_DPAD_CENTER); true }
@@ -57,4 +63,19 @@ fun TouchpadScreen(enabled: Boolean, send: (RemoteKeyCode) -> Unit) {
             Text("Desliza para moverte · toca para OK", Modifier.padding(top = 12.dp))
         }
     }
+    // Leaving a screen is what a swipe cannot do.
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Shortcut("Atrás", Icons.AutoMirrored.Rounded.ArrowBack, enabled) { send(RemoteKeyCode.KEYCODE_BACK) }
+        Shortcut("Inicio", Icons.Rounded.Home, enabled) { send(RemoteKeyCode.KEYCODE_HOME) }
+    }
+}
+
+@Composable
+private fun RowScope.Shortcut(label: String, icon: ImageVector, enabled: Boolean, press: () -> Unit) = FilledTonalButton(
+    press,
+    Modifier.weight(1f).height(64.dp),
+    enabled,
+) {
+    Icon(icon, null)
+    Text(label, Modifier.padding(start = 8.dp), style = MaterialTheme.typography.titleSmall)
 }

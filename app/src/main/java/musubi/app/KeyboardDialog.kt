@@ -2,6 +2,8 @@
 
 package musubi.app
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -96,7 +98,7 @@ fun KeyboardDialog(
         }
         Text(
             if (searches) "Escribe y pulsa buscar en el teclado: se abre la búsqueda en YouTube."
-            else "Lo que escribes aparece en la tele al momento. Ten un campo de texto seleccionado.",
+            else "Lo que escribes aparece en la tele al momento. En apps con teclado propio llega sin tildes ni ñ.",
             Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -114,6 +116,12 @@ fun KeyboardDialog(
             keyboardOptions = KeyboardOptions(imeAction = if (searches) ImeAction.Search else ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { done() }, onSearch = { done() }),
         )
+        // Without a button here, "Cerrar" was taken for the one that sends.
+        if (searches) {
+            Button({ done() }, Modifier.fillMaxWidth().height(52.dp), enabled = value.text.isNotBlank()) {
+                Text("Buscar en YouTube")
+            }
+        }
         TextButton(close, Modifier.align(Alignment.End)) { Text("Cerrar") }
     }
 }

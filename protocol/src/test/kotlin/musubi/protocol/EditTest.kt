@@ -59,7 +59,17 @@ class EditTest {
         assertEquals(null, session.fieldText)
     }
 
-    @Test fun `typing letter by letter sends only what changed when the TV reports no field`() = runTest {
+    @Test fun `text becomes the keys of a keyboard, without accents`() {
+        assertEquals(
+            listOf(
+                RemoteKeyCode.KEYCODE_N, RemoteKeyCode.KEYCODE_I, RemoteKeyCode.KEYCODE_N, RemoteKeyCode.KEYCODE_O,
+                RemoteKeyCode.KEYCODE_SPACE, RemoteKeyCode.KEYCODE_2,
+            ),
+            keysFor("Niño 2¿"),
+        )
+    }
+
+    @Test fun `typing letter by letter presses keys, as a keyboard would, when the TV reports no field`() = runTest {
         val sent = ByteArrayOutputStream()
         lateinit var controller: RemoteController
         val end = object : InputStream() {
@@ -79,9 +89,10 @@ class EditTest {
 
         val input = ByteArrayInputStream(sent.toByteArray())
         val messages = generateSequence { RemoteMessage.parseDelimitedFrom(input) }.toList()
-        assertEquals(listOf("a", "b"), messages.take(2).map { it.remoteImeBatchEdit.getEditInfo(0).textFieldStatus.value })
-        assertEquals(RemoteKeyCode.KEYCODE_DEL, messages[2].remoteKeyInject.keyCode)
-        assertEquals(3, messages.size)
+        assertEquals(
+            listOf(RemoteKeyCode.KEYCODE_A, RemoteKeyCode.KEYCODE_B, RemoteKeyCode.KEYCODE_DEL),
+            messages.map { it.remoteKeyInject.keyCode },
+        )
     }
 
     @Test fun `edits the TV field with deletes followed by the new text`() = runTest {

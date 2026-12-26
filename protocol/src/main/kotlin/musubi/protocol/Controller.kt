@@ -156,6 +156,20 @@ class RemoteController(
             typing.withLock {
                 runCatching {
                     val target = wanted
+                    // With no field announced the app draws its own keyboard: only key presses reach it.
+                    if (current.fieldText == null) {
+                        // Compared as keys: "á" after "a" presses nothing new.
+                        val old = keysFor(typed)
+                        val new = keysFor(target)
+                        val kept = old.zip(new).takeWhile { (a, b) -> a == b }.size
+                        val presses = List(old.size - kept) { RemoteKeyCode.KEYCODE_DEL } + new.drop(kept)
+                        presses.forEach {
+                            current.sendKey(it)
+                            delay(DELETE_EVERY_MS)
+                        }
+                        typed = target
+                        return@runCatching
+                    }
                     val old = current.fieldText?.takeIf { it != stale } ?: typed
                     if (old == target) return@runCatching
                     val edit = textEdit(old, target)

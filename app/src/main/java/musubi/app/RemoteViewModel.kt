@@ -436,8 +436,6 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
 
     fun launchApp(link: String) {
         error = null
-        // The TV does not reliably say what is on screen; what was opened from here is the best hint.
-        if (tvApps.any { it.link == link }) settings.chooseYouTubeSearch(link == tvApps.first { it.name == "YouTube" }.link)
         open(link)
     }
 

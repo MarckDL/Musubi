@@ -38,7 +38,10 @@ Televisor de referencia: Hisense «SmartTV 4K FFM», Android TV 12.
 | Emparejar y reconectar sin código | probada |
 | Flechas, OK, Inicio, volumen, silencio, mantener pulsado | probada |
 | Velocidad 2× | probada (depende de la app) |
-| Teclado, edición de texto, búsqueda en YouTube | probada |
+| Edición de texto y búsqueda en YouTube desde el teclado | probada |
+| Escribir en la tele letra a letra | sin probar en el televisor |
+| Volumen deslizable (opcional, Ajustes → Volumen) | probado |
+| Tocar una app con la tele en reposo la enciende y la abre | probado |
 | Touchpad | probada |
 | Entradas: Inicio, TV, HDMI 1–3, AV, AirPlay | probada |
 | Atajos a apps | probados Max y Crunchyroll; Netflix, YouTube, Prime y Disney+ sin reporte; Spotify no instalado |
@@ -58,7 +61,9 @@ Detalle en `docs/TESTING.md`.
 - El servicio remoto del televisor descarta las teclas de entrada: no se puede abrir su panel de entradas ni la USB.
 - Los identificadores de HDMI, AV y AirPlay se leyeron de este televisor; en otro modelo pueden no funcionar.
 - El protocolo no dice qué apps están instaladas ni si un enlace falló.
-- Las apps con teclado propio (YouTube) no reciben texto; para YouTube está la búsqueda directa.
+- Las apps con teclado propio no reciben texto. YouTube ignora también las pulsaciones de teclas: para él está la
+  búsqueda directa (modo «YouTube» del teclado). En otras apps así, usar el micrófono o el touchpad.
+- LG: los íconos de sus apps, el encendido al tocar una app y los infrarrojos están sin probar en una LG.
 - El protocolo no es una API pública de Google: una actualización del televisor puede romperlo.
 - Hecha para un televisor y un celular en vertical.
 

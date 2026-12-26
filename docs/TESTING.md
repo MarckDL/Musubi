@@ -123,3 +123,21 @@ todo está sin probar. Celular y tele en la misma red.
 | Si algo falla: «Copiar registro de conexión» y anotar modelo y versión de webOS | |
 
 El 2026-12-25 el usuario probó la 0.9 con la Hisense y funciona bien (sin detalle por caso).
+
+## 0.10 a 0.12
+
+| Prueba | Estado |
+|---|---|
+| Actualizar desde la app a la 0.10 | probado por el usuario (2026-12-25) |
+| LG real: conectar por Wi-Fi y listar apps | probado por un amigo del usuario (2026-12-26, 0.10), sin errores reportados |
+| Micrófono con el cuadro nuevo | probado por el usuario |
+| Hisense: tocar una app en reposo la enciende y la abre | probado por el usuario (2026-12-26) |
+| Volumen deslizable: subir y bajar | probado por el usuario (2026-12-26); sin reporte de la vibración en los topes |
+| Teclado → YouTube: enviar el texto completo busca | probado por el usuario (2026-12-26) |
+| Teclado: pulsaciones de teclas dentro de YouTube | probado: YouTube las ignora |
+| Teclado: pulsaciones de teclas en Netflix u otra app con teclado propio | sin probar |
+| Teclado: escribir letra a letra en un campo de la tele | sin probar |
+| Entradas en tarjetas: elegir una | sin probar |
+| LG: íconos de las apps | sin probar |
+| LG: tocar una app apagada (Wake-on-LAN) | sin probar |
+| LG infrarrojos: mantener pulsada una app (encendido `20DF23DC`, espera 12 s) | sin probar |

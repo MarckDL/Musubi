@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.12 (2026-12-26)
+
+- Volumen deslizable opcional (Ajustes → Volumen): se llena según el nivel, se ilumina al arrastrar y vibra en los topes.
+- Teclado: botón «Buscar en YouTube» en el modo YouTube; abrir YouTube desde Apps ya no cambia de modo solo.
+- En apps sin campo de texto el teclado envía pulsaciones de teclas (sin tildes ni ñ). YouTube las ignora.
+
 ## 0.11 (2026-12-26)
 
 - LG: cada app muestra el ícono que le pone la tele.

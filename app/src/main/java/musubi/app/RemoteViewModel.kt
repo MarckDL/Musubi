@@ -415,7 +415,11 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun launchApp(link: String) = controller.launchApp(link)
+    fun launchApp(link: String) {
+        // The TV does not reliably say what is on screen; what was opened from here is the best hint.
+        if (tvApps.any { it.link == link }) settings.chooseYouTubeSearch(link == tvApps.first { it.name == "YouTube" }.link)
+        controller.launchApp(link)
+    }
 
     /** True while the phone's microphone is being sent to the TV. */
     var listening by mutableStateOf(false)
@@ -467,6 +471,8 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun editText(text: String) = controller.editText(text)
+
+    fun forgetTyped() = controller.forgetTyped()
 
     fun searchYouTube(query: String) =
         controller.launchApp("https://www.youtube.com/results?search_query=" + Uri.encode(query))

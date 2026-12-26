@@ -59,6 +59,31 @@ class EditTest {
         assertEquals(null, session.fieldText)
     }
 
+    @Test fun `typing letter by letter sends only what changed when the TV reports no field`() = runTest {
+        val sent = ByteArrayOutputStream()
+        lateinit var controller: RemoteController
+        val end = object : InputStream() {
+            override fun read(): Int {
+                for (text in listOf("a", "ab", "a")) {
+                    controller.editText(text)
+                    testScheduler.advanceTimeBy(5_000)
+                }
+                return -1
+            }
+        }
+        val start = msg { setRemoteStart(RemoteStart.newBuilder().setStarted(true)) }
+        val incoming = SequenceInputStream(ByteArrayInputStream(bytes(start)), end)
+        controller = RemoteController(backgroundScope, { Link(incoming, sent) {} }, StandardTestDispatcher(testScheduler))
+        controller.start()
+        runCurrent()
+
+        val input = ByteArrayInputStream(sent.toByteArray())
+        val messages = generateSequence { RemoteMessage.parseDelimitedFrom(input) }.toList()
+        assertEquals(listOf("a", "b"), messages.take(2).map { it.remoteImeBatchEdit.getEditInfo(0).textFieldStatus.value })
+        assertEquals(RemoteKeyCode.KEYCODE_DEL, messages[2].remoteKeyInject.keyCode)
+        assertEquals(3, messages.size)
+    }
+
     @Test fun `edits the TV field with deletes followed by the new text`() = runTest {
         val sent = ByteArrayOutputStream()
         lateinit var controller: RemoteController

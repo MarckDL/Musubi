@@ -15,6 +15,15 @@ class Settings(context: Context) {
         private set
     var accent by mutableStateOf(prefs.getInt("accent", DEFAULT_ACCENT))
         private set
+    /** What the keyboard does: search YouTube instead of typing on the TV. */
+    var youTubeSearch by mutableStateOf(prefs.getBoolean("youTubeSearch", false))
+        private set
+
+    fun chooseYouTubeSearch(value: Boolean) {
+        youTubeSearch = value
+        prefs.edit().putBoolean("youTubeSearch", value).apply()
+    }
+
     var reconnect by mutableStateOf(prefs.getBoolean("reconnect", true))
         private set
     var appOrder by mutableStateOf(arrange(tvApps.map { it.name }, prefs.getString("order", "").orEmpty().split("\n").map(::renamed)))

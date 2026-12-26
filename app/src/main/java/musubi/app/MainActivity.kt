@@ -281,18 +281,14 @@ class MainActivity : ComponentActivity() {
                         if (granted) vm.talk() else microphone.launch(Manifest.permission.RECORD_AUDIO)
                     } },
                 )
-                if (vm.listening) {
-                    AlertDialog(
-                        onDismissRequest = vm::finishTalking,
-                        title = { Text("Escuchando…") },
-                        text = { Text("Habla ahora; se cierra sola cuando terminas. Tu voz va al televisor y no se guarda.") },
-                        confirmButton = { TextButton(vm::finishTalking) { Text("Listo") } },
-                    )
-                }
+                if (vm.listening) Listening(vm::finishTalking)
                 if (typing) {
                     KeyboardDialog(
                         field = (link as? LinkState.Connected)?.fieldText,
                         editText = vm::editText,
+                        forgetTyped = vm::forgetTyped,
+                        youTube = vm.settings.youTubeSearch,
+                        chooseYouTube = vm.settings::chooseYouTubeSearch,
                         searchYouTube = if (lg) null else vm::searchYouTube,
                         sendKey = { vm.send(it, RemoteDirection.SHORT) },
                     ) { typing = false }

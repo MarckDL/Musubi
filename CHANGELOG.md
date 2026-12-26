@@ -1,6 +1,14 @@
 # Cambios
 
-## 0.9 (sin publicar)
+## 0.10 (2026-12-25)
+
+- Ajustes rediseñado: tarjetas de televisores, apariencia resumida y menús flotantes con desenfoque.
+- Control cabe sin desplazar; transición suave entre pestañas; entradas, canal y micrófono en cuadros nuevos.
+- Touchpad con botones Atrás e Inicio.
+- Apps con su ícono actual (Max ahora es HBO Max), aviso al abrir y «Ordenar u ocultar».
+- Se escribe en la tele letra a letra; selector «Escribir | YouTube» en el teclado.
+
+## 0.9 (2026-12-25)
 
 - Televisores LG (webOS) por Wi-Fi: búsqueda, emparejamiento con aviso en la tele, teclas, volumen, teclado,
   apps y entradas. **Sin probar en un televisor.**

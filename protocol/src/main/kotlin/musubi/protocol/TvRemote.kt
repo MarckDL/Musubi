@@ -11,5 +11,8 @@ interface TvRemote {
     fun stop()
     fun sendKey(key: RemoteKeyCode, direction: RemoteDirection = RemoteDirection.SHORT)
     fun launchApp(link: String)
+    /** Makes what is being typed on the TV read [text]; safe to call on every keystroke. */
     fun editText(text: String)
+    /** A new round of typing: what was typed before is no longer this app's to delete. */
+    fun forgetTyped()
 }

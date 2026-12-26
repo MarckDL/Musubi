@@ -1,5 +1,15 @@
 package musubi.app
 
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material.icons.rounded.SettingsInputHdmi
+import androidx.compose.material.icons.rounded.SettingsInputComponent
+import androidx.compose.material.icons.rounded.LiveTv
+import androidx.compose.material.icons.rounded.Airplay
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Input
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
@@ -229,23 +239,51 @@ private fun InputMenu(
             { open = true }, Modifier.size(64.dp), enabled, CircleShape, contentPadding = PaddingValues(0.dp),
         ) { Icon(Icons.AutoMirrored.Rounded.Input, "Cambiar entrada", Modifier.size(28.dp)) }
         if (open) {
-            FloatingMenu({ open = false }) {
-                Text(
-                    "Cambiar entrada",
-                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp).semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                @Composable
-                fun Option(name: String, choose: () -> Unit) = Item(
-                    Modifier.clickable(role = Role.Button) {
-                        open = false
-                        choose()
-                    },
-                ) { Text(name) }
-                Option(home) { sendKey(RemoteKeyCode.KEYCODE_HOME) }
-                inputs.forEach { (name, link) -> Option(name) { launch(link) } }
+            FloatingPanel("Cambiar entrada", { open = false }) {
+                val all = listOf(home to null) + inputs
+                all.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        row.forEach { (name, link) ->
+                            InputCard(name, if (link == null) Icons.Rounded.Home else inputIcon(name), Modifier.weight(1f)) {
+                                open = false
+                                if (link == null) sendKey(RemoteKeyCode.KEYCODE_HOME) else launch(link)
+                            }
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                TextButton({ open = false }, Modifier.align(Alignment.End)) { Text("Cerrar") }
             }
         }
+    }
+}
+
+/** A picture for an input, from its name: an LG TV names its own. */
+private fun inputIcon(name: String) = when {
+    name.contains("HDMI", ignoreCase = true) -> Icons.Rounded.SettingsInputHdmi
+    name.startsWith("TV", ignoreCase = true) -> Icons.Rounded.LiveTv
+    name.contains("AirPlay", ignoreCase = true) -> Icons.Rounded.Airplay
+    else -> Icons.Rounded.SettingsInputComponent
+}
+
+@Composable
+private fun InputCard(name: String, icon: ImageVector, modifier: Modifier, choose: () -> Unit) = Surface(
+    onClick = choose,
+    modifier = modifier.height(96.dp),
+    shape = MaterialTheme.shapes.large,
+    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+) {
+    Column(Modifier.padding(8.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+        Icon(icon, null, Modifier.size(32.dp), MaterialTheme.colorScheme.primary)
+        Text(
+            name,
+            Modifier.padding(top = 8.dp),
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

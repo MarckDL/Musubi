@@ -1,18 +1,16 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package musubi.app
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -32,77 +30,90 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.unit.dp
 import remote.Remotemessage.RemoteKeyCode
 
 /**
- * Edits the field focused on the TV with the phone's keyboard. [field] is what the TV holds,
+ * Types on the TV with the phone's keyboard, letter by letter. [field] is what the TV holds,
  * or null when it announces no field (YouTube draws its own keyboard).
  */
 @Composable
 fun KeyboardDialog(
     field: String?,
     editText: (String) -> Unit,
+    forgetTyped: () -> Unit,
+    /** The text is searched on YouTube instead of typed: YouTube ignores typing. */
+    youTube: Boolean,
+    chooseYouTube: (Boolean) -> Unit,
     /** Null when the TV cannot be sent a search. */
     searchYouTube: ((String) -> Unit)?,
     sendKey: (RemoteKeyCode) -> Unit,
     close: () -> Unit,
 ) {
-    // Starts over whenever the TV's content changes, with the cursor at the end.
-    var value by remember(field) {
-        val text = field.orEmpty()
-        mutableStateOf(TextFieldValue(text, TextRange(text.length)))
+    var value by remember { mutableStateOf(TextFieldValue()) }
+    val searches = youTube && searchYouTube != null
+    // Once the user types, this box leads: the TV's echo arrives late and would undo letters.
+    var edited by remember { mutableStateOf(false) }
+    LaunchedEffect(field) {
+        if (!edited) value = field.orEmpty().let { TextFieldValue(it, TextRange(it.length)) }
+    }
+    val type = { new: TextFieldValue ->
+        val changed = new.text != value.text
+        value = new
+        if (changed) {
+            edited = true
+            // Loose letters would only move YouTube around.
+            if (!searches) editText(new.text)
+        }
+    }
+    // The phone keyboard's own action key: there is no button for it.
+    val done = {
+        if (!searches) sendKey(RemoteKeyCode.KEYCODE_ENTER)
+        else if (value.text.isNotBlank()) searchYouTube?.invoke(value.text)
+        close()
     }
     val focus = remember { FocusRequester() }
-    val send = {
-        editText(value.text)
-        // Without a known field the text is only appended, so the box starts over.
-        if (field == null) value = TextFieldValue()
+    LaunchedEffect(Unit) {
+        forgetTyped()
+        focus.requestFocus()
     }
-    LaunchedEffect(Unit) { focus.requestFocus() }
 
     // At the top, so the phone's keyboard does not cover it.
     FloatingPanel("Escribir en la tele", close, Alignment.TopCenter) {
+        if (searchYouTube != null) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf(false to "Escribir", true to "YouTube").forEachIndexed { index, (mode, label) ->
+                    SegmentedButton(
+                        searches == mode,
+                        {
+                            chooseYouTube(mode)
+                            // Back to typing: the TV gets what the box already holds.
+                            if (!mode && searches && value.text.isNotEmpty()) editText(value.text)
+                        },
+                        SegmentedButtonDefaults.itemShape(index, 2),
+                    ) { Text(label) }
+                }
+            }
+        }
         Text(
-            if (field != null) "Esto es lo que hay en la tele. Corrígelo y envía."
-            else "Selecciona un campo de texto en la tele; lo que envíes se añade a lo que haya.",
+            if (searches) "Escribe y pulsa buscar en el teclado: se abre la búsqueda en YouTube."
+            else "Lo que escribes aparece en la tele al momento. Ten un campo de texto seleccionado.",
             Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         OutlinedTextField(
             value,
-            { value = it },
+            type,
             Modifier.fillMaxWidth().focusRequester(focus),
             placeholder = { Text("Texto") },
             trailingIcon = if (value.text.isEmpty()) null else {
-                { IconButton({ value = TextFieldValue() }) { Icon(Icons.Rounded.Close, "Vaciar el cuadro") } }
+                { IconButton({ type(TextFieldValue()) }) { Icon(Icons.Rounded.Close, "Borrar todo") } }
             },
             shape = MaterialTheme.shapes.large,
             singleLine = true,
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-            keyboardActions = KeyboardActions(onSend = { send() }),
+            keyboardOptions = KeyboardOptions(imeAction = if (searches) ImeAction.Search else ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { done() }, onSearch = { done() }),
         )
-        // An empty box is a valid edit: it clears the TV field.
-        Button({ send() }, Modifier.fillMaxWidth().height(52.dp), enabled = field != null || value.text.isNotEmpty()) {
-            Icon(Icons.AutoMirrored.Rounded.Send, null, Modifier.size(18.dp))
-            Text("Enviar", Modifier.padding(start = 8.dp))
-        }
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-            if (searchYouTube != null) {
-                FilledTonalButton(
-                    {
-                        searchYouTube(value.text)
-                        close()
-                    },
-                    Modifier.weight(1f),
-                    enabled = value.text.isNotBlank(),
-                ) { Text("Buscar en YouTube", maxLines = 1) }
-            }
-            FilledTonalButton({ sendKey(RemoteKeyCode.KEYCODE_ENTER) }, if (searchYouTube == null) Modifier.weight(1f) else Modifier) {
-                Text("Enter")
-            }
-        }
         TextButton(close, Modifier.align(Alignment.End)) { Text("Cerrar") }
     }
 }

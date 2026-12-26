@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import remote.Remotemessage.RemoteDirection
 import remote.Remotemessage.RemoteKeyCode
 import java.io.Closeable
@@ -131,28 +133,56 @@ class RemoteController(
 
     fun endVoice() = write { it.endVoice() }
 
-    /** Makes the TV field read [text]; without a known field it just types it. */
+    /** The text of the latest keystroke; earlier ones still waiting their turn are skipped. */
+    @Volatile private var wanted = ""
+    /** What this app last typed, for when the TV does not say what its field holds. */
+    @Volatile private var typed = ""
+    /** A field value the TV kept showing after being edited: it is not reporting changes. */
+    private var stale: String? = null
+    private val typing = Mutex()
+
     override fun editText(text: String) {
         val current = session ?: return
         val currentLink = link ?: return
+        wanted = text
         scope.launch(writes) {
-            runCatching {
-                val edit = textEdit(current.fieldText.orEmpty(), text)
-                repeat(edit.deletes) {
-                    current.sendKey(RemoteKeyCode.KEYCODE_DEL)
-                    delay(DELETE_EVERY_MS)
+            // One edit at a time: each is worked out from what the previous one left.
+            typing.withLock {
+                runCatching {
+                    val target = wanted
+                    val old = current.fieldText?.takeIf { it != stale } ?: typed
+                    if (old == target) return@runCatching
+                    val edit = textEdit(old, target)
+                    repeat(edit.deletes) {
+                        current.sendKey(RemoteKeyCode.KEYCODE_DEL)
+                        delay(DELETE_EVERY_MS)
+                    }
+                    // The insert must carry the counter the TV reports after the deletes.
+                    if (edit.deletes > 0) current.awaitField(edit.kept)
+                    current.sendText(edit.insert)
+                    typed = target
+                    stale = if (current.awaitField(target)) null else current.fieldText
+                }.onFailure {
+                    if (it is CancellationException) throw it
+                    runCatching { currentLink.close() }
                 }
-                // The insert must carry the counter the TV reports after the deletes.
-                if (edit.deletes > 0) withTimeoutOrNull(ECHO_WAIT_MS) {
-                    while (current.fieldText != edit.kept) delay(DELETE_EVERY_MS)
-                }
-                current.sendText(edit.insert)
-            }.onFailure {
-                if (it is CancellationException) throw it
-                runCatching { currentLink.close() }
             }
         }
     }
+
+    override fun forgetTyped() {
+        scope.launch(writes) {
+            typing.withLock {
+                typed = ""
+                stale = null
+            }
+        }
+    }
+
+    /** Waits for the TV to report [value] in its field; true at once when it reports no field. */
+    private suspend fun RemoteSession.awaitField(value: String) = withTimeoutOrNull(ECHO_WAIT_MS) {
+        while (fieldText != null && fieldText != value) delay(DELETE_EVERY_MS)
+    } != null
 
     private fun write(action: (RemoteSession) -> Unit) {
         val current = session ?: return

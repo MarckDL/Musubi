@@ -99,12 +99,22 @@ class WebOsController(
         }
     }
 
-    /** webOS does not say what the field holds, so the text is added to it. */
-    override fun editText(text: String) {
-        if (text.isEmpty()) return
-        write { main, _ ->
-            main.request("com.webos.service.ime/insertText", JSONObject().put("text", text).put("replace", 0))
+    /** webOS does not say what the field holds, so only what this app typed is changed. */
+    private var typed = ""
+
+    override fun editText(text: String) = write { main, _ ->
+        val edit = textEdit(typed, text)
+        if (edit.deletes > 0) {
+            main.request("com.webos.service.ime/deleteCharacters", JSONObject().put("count", edit.deletes))
         }
+        if (edit.insert.isNotEmpty()) {
+            main.request("com.webos.service.ime/insertText", JSONObject().put("text", edit.insert).put("replace", 0))
+        }
+        typed = text
+    }
+
+    override fun forgetTyped() {
+        scope.launch(writes) { typed = "" }
     }
 
     private fun WsSocket.request(uri: String, payload: JSONObject? = null) =

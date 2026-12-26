@@ -23,6 +23,10 @@ import androidx.core.content.pm.PackageInfoCompat
 
 /** What the app tells the first time it opens after updating, by versionCode. Every release needs an entry. */
 val NEWS: Map<Int, List<String>> = mapOf(
+    11 to listOf(
+        "Tocar una app enciende la tele si está apagada o en reposo.",
+        "En teles LG, las apps muestran sus íconos.",
+    ),
     10 to listOf(
         "Ajustes, Apps, Control y los cuadros emergentes estrenan diseño.",
         "Lo que escribes aparece en la tele al momento; para YouTube, elige YouTube y busca desde el teclado.",

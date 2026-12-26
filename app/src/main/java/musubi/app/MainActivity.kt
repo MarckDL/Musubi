@@ -295,7 +295,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             Tab.APPS -> if (lg) {
-                TvApps(link, vm::launchApp)
+                TvApps(link, vm::launchApp, vm::appIcon, if (vm.canWake) vm.rememberedApps else emptyList())
             } else {
                 AppsScreen(link, vm.settings, vm::launchApp)
             }
@@ -317,6 +317,7 @@ class MainActivity : ComponentActivity() {
                 launch = {},
                 sendInfrared = vm::sendInfrared,
                 brand = brand,
+                powerOnAndOpen = if (brand == IrBrand.LG) vm::powerOnAndOpen else null,
             )
             Tab.TOUCHPAD -> TouchpadScreen(enabled = true) { vm.send(it, RemoteDirection.SHORT) }
             Tab.SETTINGS -> SettingsScreen(vm, LinkState.Stopped) { copyLog(vm) }

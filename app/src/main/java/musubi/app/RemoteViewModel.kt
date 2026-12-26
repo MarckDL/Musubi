@@ -1,5 +1,9 @@
 package musubi.app
 
+import musubi.protocol.TvEntry
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import android.graphics.BitmapFactory
 import android.app.Application
 import android.hardware.ConsumerIrManager
 import android.net.Uri
@@ -14,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -254,7 +259,19 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
 
     /** For the keys that have no key code, such as the app buttons. */
     fun sendInfrared(command: Int) {
+        irOpening?.cancel()
         emit(irCommand(current?.brand ?: return, command))
+    }
+
+    private var irOpening: Job? = null
+
+    /** Turns an LG TV on and then presses an app button. Nothing comes back, so the boot is waited blind. */
+    fun powerOnAndOpen(command: Int) {
+        sendInfrared(LG_POWER_ON)
+        irOpening = viewModelScope.launch {
+            delay(IR_BOOT_MS)
+            emit(irCommand(IrBrand.LG, command))
+        }
     }
 
     private var socket: SSLSocket? = null
@@ -296,6 +313,8 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
                     update(tv.id) { it.copy(macs = macs) }
                     tv = current
                 }
+                val apps = connected?.apps.orEmpty()
+                if (apps.isNotEmpty() && tv != null) prefs.edit().putString("apps-${tv.id}", encodeApps(apps)).apply()
                 if (vendor.isNotBlank() && tv != null && tv.vendor != vendor) {
                     update(tv.id) { it.copy(vendor = vendor, brand = it.brand ?: brandOf(vendor)) }
                 }
@@ -416,10 +435,40 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun launchApp(link: String) {
+        error = null
         // The TV does not reliably say what is on screen; what was opened from here is the best hint.
         if (tvApps.any { it.link == link }) settings.chooseYouTubeSearch(link == tvApps.first { it.name == "YouTube" }.link)
-        controller.launchApp(link)
+        open(link)
     }
+
+    private var opening: Job? = null
+
+    /** Opens [app] on the TV, turning it on first when it is off. */
+    private fun open(app: String) {
+        opening?.cancel()
+        val state = link.value
+        when (howToOpen(state, canWake)) {
+            Open.NOW -> return controller.launchApp(app)
+            Open.AFTER_POWER -> controller.sendKey(RemoteKeyCode.KEYCODE_POWER)
+            Open.AFTER_WAKE -> wake()
+        }
+        val tv = current?.id
+        opening = viewModelScope.launch {
+            val on = withTimeoutOrNull(BOOT_WAIT_MS) { link.first { it is LinkState.Connected && it.isOn } }
+            if (current?.id != tv) return@launch
+            if (on == null) {
+                error = "El televisor no respondió a tiempo. Vuelve a tocar la app cuando haya encendido."
+                return@launch
+            }
+            // Right after waking the TV ignores what it is asked to open.
+            delay(SETTLE_MS)
+            controller.launchApp(app)
+        }
+    }
+
+    /** What an LG TV listed last time, to pick an app while it is off. */
+    val rememberedApps: List<TvEntry>
+        get() = decodeApps(prefs.getString("apps-${current?.id}", null).orEmpty())
 
     /** True while the phone's microphone is being sent to the TV. */
     var listening by mutableStateOf(false)
@@ -474,8 +523,17 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
 
     fun forgetTyped() = controller.forgetTyped()
 
+    private val icons = mutableMapOf<String, ImageBitmap>()
+
+    /** The picture the LG TV has for one of its apps; kept while the app runs. */
+    suspend fun appIcon(app: TvEntry): ImageBitmap? = icons["${current?.id}${app.icon}"] ?: run {
+        val key = "${current?.id}${app.icon}"
+        val bytes = webOs.icon(app) ?: return null
+        withContext(Dispatchers.Default) { decodeIcon(bytes) }?.also { icons[key] = it }
+    }
+
     fun searchYouTube(query: String) =
-        controller.launchApp("https://www.youtube.com/results?search_query=" + Uri.encode(query))
+        open("https://www.youtube.com/results?search_query=" + Uri.encode(query))
 
     /** Pairs with the typed address, finding out first which system answers there. */
     fun pair() {
@@ -604,6 +662,8 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     fun forget() {
         val tv = current ?: return
         stopLink()
+        opening?.cancel()
+        prefs.edit().remove("apps-${tv.id}").apply()
         // Also drops what 0.7 kept, so an older version does not bring a forgotten TV back.
         prefs.edit().remove("cert").remove("host").remove("name").remove("alias").apply()
         save(tvs - tv)
@@ -629,4 +689,16 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         cancel()
         pause()
     }
+}
+
+private const val ICON_PX = 256
+
+/** Scaled down while decoding: the file is small, but what it unpacks to need not be. */
+private fun decodeIcon(bytes: ByteArray): ImageBitmap? {
+    val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, size)
+    val scale = BitmapFactory.Options().apply {
+        inSampleSize = Integer.highestOneBit((maxOf(size.outWidth, size.outHeight) / ICON_PX).coerceAtLeast(1))
+    }
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, scale)?.asImageBitmap()
 }

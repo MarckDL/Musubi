@@ -76,6 +76,12 @@ private class FakeTv(
         }
     }
 
+    val downloads = mutableListOf<Pair<String, String>>()
+    override fun download(url: String, pin: String): ByteArray {
+        downloads += url to pin
+        return byteArrayOf(1)
+    }
+
     fun drop() = main(WsEvent.Closed(null))
 }
 
@@ -192,6 +198,16 @@ class WebOsTest {
         controller.start()
         runCurrent()
         assertEquals(LinkState.Waiting(Failure.PROTOCOL), controller.state.value)
+    }
+
+    @Test fun `an app picture is asked to the paired TV, encrypted, whatever host the TV names`() = runTest {
+        val tv = FakeTv()
+        val controller = controller(tv, key = "secret", pin = "finger")
+        val app = TvEntry("x", "X", icon = "http://elsewhere:3000/resources/a%20b/icon.png")
+        assertEquals(1, controller.icon(app)?.size)
+        assertEquals(listOf("https://tv:3001/resources/a%20b/icon.png" to "finger"), tv.downloads)
+        assertNull(controller.icon(TvEntry("y", "Y")))
+        assertNull(controller(tv, key = "secret").icon(app))
     }
 
     @Test fun `a magic packet is six FF bytes and the address sixteen times`() {

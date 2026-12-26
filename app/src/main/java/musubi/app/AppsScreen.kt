@@ -1,5 +1,14 @@
 package musubi.app
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.LocalIndication
+import musubi.protocol.TvEntry
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
@@ -83,6 +92,8 @@ fun AppsScreen(
     /** Given when controlling by infrared, with the [brand] being imitated. */
     sendInfrared: ((Int) -> Unit)? = null,
     brand: IrBrand = IrBrand.HISENSE,
+    /** Given where holding an app can turn the TV on by infrared first. */
+    powerOnAndOpen: ((Int) -> Unit)? = null,
 ) {
     val connected = link as? LinkState.Connected
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -97,14 +108,23 @@ fun AppsScreen(
                 row.forEach { app ->
                     val onScreen = connected?.currentApp == app.packageName
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Tile(app, onScreen, sendInfrared != null || connected != null) {
+                        val hold = powerOnAndOpen?.let { open ->
+                            {
+                                open(app.infrared.getValue(brand))
+                                notify("Encendiendo la tele para abrir ${app.name}: sigue apuntando unos segundos.")
+                            }
+                        }
+                        Tile(app, onScreen, sendInfrared != null || connected != null, hold = hold) {
                             if (sendInfrared != null) {
                                 sendInfrared(app.infrared.getValue(brand))
                                 notify("Orden de ${app.name} enviada. Apunta el celular a la tele.")
                             } else {
                                 launch(app.link)
                                 // Neither installed apps nor launch errors are reported by the protocol.
-                                notify("Abriendo ${app.name}… Si no aparece, puede que no esté instalada.")
+                                notify(
+                                    if (connected?.isOn == false) "Encendiendo la tele para abrir ${app.name}…"
+                                    else "Abriendo ${app.name}… Si no aparece, puede que no esté instalada.",
+                                )
                             }
                         }
                         Text(app.name, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
@@ -119,7 +139,8 @@ fun AppsScreen(
         Notice(notice)
         if (sendInfrared != null) {
             Text(
-                "Por infrarrojos solo se abren las apps que tienen botón en el control.",
+                "Por infrarrojos solo se abren las apps que tienen botón en el control." +
+                    if (powerOnAndOpen != null) " Con la tele apagada, mantén pulsada la app." else "",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -170,18 +191,33 @@ private fun Notice(text: String?) = AnimatedVisibility(text != null) {
 
 /** The apps an LG TV says it has; the known ones keep their logo. */
 @Composable
-fun TvApps(link: LinkState, launch: (String) -> Unit) {
+fun TvApps(
+    link: LinkState,
+    launch: (String) -> Unit,
+    picture: suspend (TvEntry) -> ImageBitmap?,
+    /** Shown while the TV is off, when it can be woken. */
+    remembered: List<TvEntry> = emptyList(),
+) {
     val connected = link as? LinkState.Connected
+    val apps = connected?.apps ?: remembered
+    val (notice, notify) = rememberNotice()
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (connected?.apps.isNullOrEmpty()) Text("El televisor todavía no envió su lista de apps.")
-        connected?.apps.orEmpty().chunked(COLUMNS).forEach { row ->
+        if (apps.isEmpty()) Text("El televisor todavía no envió su lista de apps.")
+        apps.chunked(COLUMNS).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { entry ->
                     val known = tvApps.find { it.name.equals(entry.title, ignoreCase = true) }
                     val app = known ?: TvApp(entry.title, entry.id, entry.id)
-                    val onScreen = connected?.currentApp == entry.id
+                    val onScreen = connected != null && connected.currentApp == entry.id
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Tile(app, onScreen, enabled = true) { launch(entry.id) }
+                        // Ours for the apps we know, the TV's own for the rest; the name while there is none.
+                        val own by produceState<ImageBitmap?>(null, entry.icon) {
+                            value = if (known == null) picture(entry) else null
+                        }
+                        Tile(app, onScreen, enabled = true, own, tvColor(entry.color)) {
+                            if (connected == null) notify("Encendiendo la tele para abrir ${entry.title}…")
+                            launch(entry.id)
+                        }
                         Text(
                             entry.title,
                             Modifier.padding(top = 6.dp),
@@ -195,25 +231,34 @@ fun TvApps(link: LinkState, launch: (String) -> Unit) {
                 repeat(COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+        Notice(notice)
     }
 }
 
 @Composable
-private fun Tile(app: TvApp, onScreen: Boolean, enabled: Boolean, open: () -> Unit) {
+private fun Tile(
+    app: TvApp,
+    onScreen: Boolean,
+    enabled: Boolean,
+    picture: ImageBitmap? = null,
+    background: Color? = null,
+    hold: (() -> Unit)? = null,
+    open: () -> Unit,
+) {
     val touch = remember { MutableInteractionSource() }
     val pressed by touch.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.93f else 1f, label = "press")
     Surface(
-    onClick = open,
-    interactionSource = touch,
     modifier = Modifier.fillMaxWidth().aspectRatio(1f).graphicsLayer {
         scaleX = scale
         scaleY = scale
         alpha = if (enabled) 1f else 0.4f
-    },
-    enabled = enabled,
+    }.clip(MaterialTheme.shapes.large).combinedClickable(
+        touch, LocalIndication.current, enabled, role = Role.Button,
+        onLongClickLabel = hold?.let { "Encender la tele y abrir" }, onLongClick = hold, onClick = open,
+    ),
     shape = MaterialTheme.shapes.large,
-    color = MaterialTheme.colorScheme.secondaryContainer,
+    color = background?.takeIf { picture != null } ?: MaterialTheme.colorScheme.secondaryContainer,
     border = BorderStroke(
         if (onScreen) 3.dp else 1.dp,
         if (onScreen) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outlineVariant,
@@ -222,16 +267,25 @@ private fun Tile(app: TvApp, onScreen: Boolean, enabled: Boolean, open: () -> Un
     Box(Modifier.fillMaxSize(), Alignment.Center) {
         if (app.icon != null) {
             Image(painterResource(app.icon), "Abrir ${app.name}", Modifier.fillMaxSize())
+        } else if (picture != null) {
+            Image(picture, "Abrir ${app.name}", Modifier.fillMaxSize().padding(8.dp), contentScale = ContentScale.Fit)
         } else {
             // The name under the tile already reads it out.
             Text(
-                app.name.take(12),
-                Modifier.clearAndSetSemantics {},
+                app.name,
+                Modifier.padding(8.dp).clearAndSetSemantics {},
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
 }
+
+/** The "#rrggbb" an LG TV gives an app, if it is one. */
+private fun tvColor(value: String) =
+    value.takeIf { it.length == 7 && it[0] == '#' }?.drop(1)?.toIntOrNull(16)?.let { Color(0xFF000000.toInt() or it) }

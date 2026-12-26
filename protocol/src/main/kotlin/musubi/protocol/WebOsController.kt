@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONException
@@ -115,6 +116,25 @@ class WebOsController(
 
     override fun forgetTyped() {
         scope.launch(writes) { typed = "" }
+    }
+
+    /**
+     * The picture of one of the TV's apps. The TV names it by a host of its own, so only the path is
+     * taken and asked to the paired TV, encrypted and with its certificate.
+     */
+    suspend fun icon(app: TvEntry): ByteArray? = withContext(io) {
+        val tv = target()
+        val pin = tv.pin
+        if (pin == null || app.icon.isEmpty()) return@withContext null
+        runCatching {
+            val address = URI(app.icon)
+            val query = address.rawQuery?.let { "?$it" }.orEmpty()
+            transport.download("https://${tv.host}:$WEBOS_PORT${address.rawPath}$query", pin)
+                .also { if (it == null) log("icono no disponible (${address.scheme}:${address.port})") }
+        }.getOrElse {
+            log("icono: ${it.javaClass.simpleName}")
+            null
+        }
     }
 
     private fun WsSocket.request(uri: String, payload: JSONObject? = null) =
@@ -231,7 +251,11 @@ class WebOsController(
     private fun entries(array: JSONArray?, title: String) = (0 until (array?.length() ?: 0)).mapNotNull {
         val item = array!!.getJSONObject(it)
         val id = item.optString("id")
-        if (id.isEmpty()) null else TvEntry(id, item.optString(title).ifEmpty { id })
+        if (id.isEmpty()) {
+            null
+        } else {
+            TvEntry(id, item.optString(title).ifEmpty { id }, item.optString("icon"), item.optString("iconColor"))
+        }
     }
 
     private suspend fun register(main: WsSocket, events: Channel<WsEvent>, clientKey: String?): String {

@@ -27,7 +27,12 @@ sealed interface WsEvent {
 fun interface WsTransport {
     /** [pin] is the only certificate accepted; null accepts any, for the first pairing. */
     fun open(url: String, pin: String?, on: (WsEvent) -> Unit): WsSocket
+
+    /** A small file over HTTPS from the side that showed [pin]; null when it cannot be had. Blocks. */
+    fun download(url: String, pin: String): ByteArray? = null
 }
+
+private const val DOWNLOAD_BYTES = 1L shl 20
 
 private fun fingerprint(certificate: X509Certificate) =
     MessageDigest.getInstance("SHA-256").digest(certificate.publicKey.encoded).joinToString("") { "%02x".format(it) }
@@ -35,24 +40,39 @@ private fun fingerprint(certificate: X509Certificate) =
 class OkHttpTransport : WsTransport {
     private val base = OkHttpClient.Builder().connectTimeout(5, TimeUnit.SECONDS).pingInterval(10, TimeUnit.SECONDS).build()
 
-    override fun open(url: String, pin: String?, on: (WsEvent) -> Unit): WsSocket {
-        var seen = ""
+    /** Accepts only the certificate [pin]; [seen] hears the one the other side showed. */
+    private fun client(pin: String?, seen: (String) -> Unit = {}): OkHttpClient {
         // The TV's certificate is self-signed, so it is checked by pinning, as for Android TV.
         val trust = object : X509TrustManager {
             override fun checkClientTrusted(chain: Array<out X509Certificate>, authType: String) =
                 throw CertificateException("No se usa como servidor")
 
             override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String) {
-                seen = fingerprint(chain[0])
-                if (pin != null && seen != pin) throw CertificateException("El certificado no es el del televisor emparejado")
+                val shown = fingerprint(chain[0])
+                seen(shown)
+                if (pin != null && shown != pin) throw CertificateException("El certificado no es el del televisor emparejado")
             }
 
             override fun getAcceptedIssuers() = emptyArray<X509Certificate>()
         }
         val context = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }
         // The TV is addressed by IP and its certificate names nothing: the pin is the identity check.
-        val client = base.newBuilder().sslSocketFactory(context.socketFactory, trust).hostnameVerifier { _, _ -> true }.build()
-        val socket = client.newWebSocket(
+        return base.newBuilder().sslSocketFactory(context.socketFactory, trust).hostnameVerifier { _, _ -> true }
+            // A redirect could leave the TV.
+            .followRedirects(false).followSslRedirects(false).callTimeout(0, TimeUnit.SECONDS).build()
+    }
+
+    override fun download(url: String, pin: String): ByteArray? {
+        val client = client(pin).newBuilder().callTimeout(5, TimeUnit.SECONDS).build()
+        return client.newCall(Request.Builder().url(url).build()).execute().use {
+            val source = it.body.source()
+            if (!it.isSuccessful || source.request(DOWNLOAD_BYTES + 1)) null else source.readByteArray()
+        }
+    }
+
+    override fun open(url: String, pin: String?, on: (WsEvent) -> Unit): WsSocket {
+        var seen = ""
+        val socket = client(pin) { seen = it }.newWebSocket(
             Request.Builder().url(url).build(),
             object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) = on(WsEvent.Open(seen))

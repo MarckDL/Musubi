@@ -22,6 +22,12 @@ enum class IrBrand(val title: String, internal val address: Int, internal val ad
     LG("LG", 0x04, 0xFB),
 }
 
+/**
+ * LG's own "power on": it leaves a TV that is already on as it is, unlike the power key. Hisense has no
+ * equivalent we know of.
+ */
+const val LG_POWER_ON = 0xC4
+
 /** A command of that brand's remote: NEC with its two address bytes. */
 fun irCommand(brand: IrBrand, command: Int): IntArray =
     necPattern(brand.address, brand.address2, command, command xor 0xFF)

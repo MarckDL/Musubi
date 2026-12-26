@@ -31,7 +31,13 @@ import javax.net.ssl.SSLException
 class Link(val input: InputStream, val output: OutputStream, private val socket: Closeable) : Closeable {
     override fun close() = socket.close()
 }
-data class TvEntry(val id: String, val title: String)
+data class TvEntry(
+    val id: String,
+    val title: String,
+    /** Where the TV serves this app's own picture, and the "#rrggbb" it draws it on; only apps have them. */
+    val icon: String = "",
+    val color: String = "",
+)
 data class Volume(val level: Int, val max: Int, val muted: Boolean)
 enum class Failure { UNREACHABLE, CONNECTION_LOST, NOT_PAIRED, WRONG_TV, PROTOCOL }
 sealed interface LinkState {

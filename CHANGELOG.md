@@ -1,5 +1,10 @@
 # Cambios
 
+## Sin publicar
+
+- LG: cada app muestra el ícono que le pone la tele.
+- Tocar una app enciende antes la tele (en reposo, o una LG apagada por la red). En LG por infrarrojos, al mantenerla pulsada.
+
 ## 0.10 (2026-12-25)
 
 - Ajustes rediseñado: tarjetas de televisores, apariencia resumida y menús flotantes con desenfoque.

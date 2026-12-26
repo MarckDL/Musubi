@@ -27,6 +27,11 @@ class InfraredTest {
         assertNull(irPattern(IrBrand.HISENSE, RemoteKeyCode.KEYCODE_DPAD_CENTER, RemoteDirection.END_LONG))
     }
 
+    @Test fun `LG power on is its own code, 20DF23DC, not the power key`() {
+        // Written most significant bit first that code is 20 DF 23 DC; on the wire each byte goes reversed.
+        assertArrayEquals(necPattern(0x04, 0xFB, 0xC4, 0x3B), irCommand(IrBrand.LG, LG_POWER_ON))
+    }
+
     @Test fun `digits are the commands of the same number`() {
         assertArrayEquals(irCommand(IrBrand.HISENSE, 0x00), irPattern(IrBrand.HISENSE, RemoteKeyCode.KEYCODE_0, RemoteDirection.SHORT))
         assertArrayEquals(irCommand(IrBrand.HISENSE, 0x07), irPattern(IrBrand.HISENSE, RemoteKeyCode.KEYCODE_7, RemoteDirection.SHORT))

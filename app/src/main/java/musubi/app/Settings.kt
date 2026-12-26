@@ -17,9 +17,9 @@ class Settings(context: Context) {
         private set
     var reconnect by mutableStateOf(prefs.getBoolean("reconnect", true))
         private set
-    var appOrder by mutableStateOf(arrange(tvApps.map { it.name }, prefs.getString("order", "").orEmpty().split("\n")))
+    var appOrder by mutableStateOf(arrange(tvApps.map { it.name }, prefs.getString("order", "").orEmpty().split("\n").map(::renamed)))
         private set
-    var hiddenApps by mutableStateOf(prefs.getStringSet("hidden", null).orEmpty().toSet())
+    var hiddenApps by mutableStateOf(prefs.getStringSet("hidden", null).orEmpty().map(::renamed).toSet())
         private set
 
     fun chooseTheme(value: ThemeChoice) {
@@ -61,3 +61,6 @@ class Settings(context: Context) {
         prefs.edit().putStringSet("hidden", hiddenApps).apply()
     }
 }
+
+/** Apps saved under a name they no longer have. */
+internal fun renamed(app: String) = if (app == "Max") "HBO Max" else app

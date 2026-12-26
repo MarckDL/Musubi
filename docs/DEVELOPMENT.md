@@ -68,7 +68,6 @@ $P ~/.local/share/musubi/pc.p12 watch <ip-del-tv>    # muestra lo que envía el 
 | OkHttp 5.5.1 | WebSocket para LG webOS | Apache-2.0 |
 | aiowebostv | carta de registro de webOS | Apache-2.0 (`third_party/aiowebostv-LICENSE.txt`) |
 | Lexend | tipografía | OFL 1.1 (`third_party/Lexend-OFL.txt`) |
-| Simple Icons | trazados de logos | CC0 |
-| Logo de Disney+ (Wikimedia Commons) | tarjeta de la app | marca de su dueño |
+| Íconos de las apps (Google Play) | pestaña Apps | marca de su dueño |
 
 Los logos son marcas registradas de sus empresas y se usan solo para identificar cada app.

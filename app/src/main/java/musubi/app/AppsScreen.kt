@@ -1,6 +1,8 @@
 package musubi.app
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Box
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,7 +39,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -46,32 +47,28 @@ import androidx.compose.ui.unit.dp
 import musubi.protocol.LinkState
 
 /**
- * [packageName] marks the app on screen.
- * [logo] is drawn in [tint] on [brand]; without one the name is the logo.
+ * [packageName] marks the app on screen. [icon] is the app's own launcher icon, as published in its store;
+ * without one the tile shows the name.
  */
 internal class TvApp(
     val name: String,
     val link: String,
     val packageName: String,
-    val brand: Color,
-    val logo: Int? = null,
-    val tint: Color = Color.White,
-    /** Wordmarks need more room than symbols. */
-    val logoSize: Int = 52,
+    val icon: Int? = null,
     /** Infrared command of the app's button on each brand's remote; without one it cannot be opened that way. */
     val infrared: Map<IrBrand, Int> = emptyMap(),
 )
 
 internal val tvApps = listOf(
-    TvApp("Netflix", "netflix://", "com.netflix.ninja", Color.Black, R.drawable.logo_netflix, Color(0xFFE50914), infrared = mapOf(IrBrand.HISENSE to 0x2D, IrBrand.LG to 0x56)),
-    TvApp("YouTube", "https://www.youtube.com", "com.google.android.youtube.tv", Color.White, R.drawable.logo_youtube, Color(0xFFFF0000), infrared = mapOf(IrBrand.HISENSE to 0xAA)),
-    TvApp("Prime Video", "https://app.primevideo.com", "com.amazon.amazonvideo.livingroom", Color(0xFF00648F), R.drawable.logo_primevideo, logoSize = 88, infrared = mapOf(IrBrand.HISENSE to 0xBB, IrBrand.LG to 0x5C)),
-    TvApp("Disney+", "https://www.disneyplus.com", "com.disney.disneyplus", Color(0xFF113CCF), R.drawable.logo_disney, logoSize = 84, infrared = mapOf(IrBrand.HISENSE to 0x6A)),
-    TvApp("Max", "https://play.max.com", "com.wbd.stream", Color.Black, R.drawable.logo_hbomax),
-    TvApp("Crunchyroll", "crunchyroll://", "com.crunchyroll.crunchyroid", Color(0xFFF47521), R.drawable.logo_crunchyroll),
+    TvApp("Netflix", "netflix://", "com.netflix.ninja", R.drawable.icon_netflix, mapOf(IrBrand.HISENSE to 0x2D, IrBrand.LG to 0x56)),
+    TvApp("YouTube", "https://www.youtube.com", "com.google.android.youtube.tv", R.drawable.icon_youtube, mapOf(IrBrand.HISENSE to 0xAA)),
+    TvApp("Prime Video", "https://app.primevideo.com", "com.amazon.amazonvideo.livingroom", R.drawable.icon_primevideo, mapOf(IrBrand.HISENSE to 0xBB, IrBrand.LG to 0x5C)),
+    TvApp("Disney+", "https://www.disneyplus.com", "com.disney.disneyplus", R.drawable.icon_disney, mapOf(IrBrand.HISENSE to 0x6A)),
+    TvApp("HBO Max", "https://play.max.com", "com.wbd.stream", R.drawable.icon_hbomax),
+    TvApp("Crunchyroll", "crunchyroll://", "com.crunchyroll.crunchyroid", R.drawable.icon_crunchyroll),
     // The international app (com.cbs.ca) takes its own scheme and needs a path; the US one differs.
-    TvApp("Paramount+", "pplusintl://www.paramountplus.com/browse", "com.cbs.ca", Color(0xFF0064FF), R.drawable.logo_paramount),
-    TvApp("Spotify", "https://open.spotify.com", "com.spotify.tv.android", Color(0xFF121212), R.drawable.logo_spotify, Color(0xFF1ED760)),
+    TvApp("Paramount+", "pplusintl://www.paramountplus.com/browse", "com.cbs.ca", R.drawable.icon_paramount),
+    TvApp("Spotify", "https://open.spotify.com", "com.spotify.tv.android", R.drawable.icon_spotify),
 )
 
 private const val COLUMNS = 3
@@ -175,15 +172,13 @@ private fun Notice(text: String?) = AnimatedVisibility(text != null) {
 @Composable
 fun TvApps(link: LinkState, launch: (String) -> Unit) {
     val connected = link as? LinkState.Connected
-    val neutral = MaterialTheme.colorScheme.secondaryContainer
-    val ink = MaterialTheme.colorScheme.onSecondaryContainer
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (connected?.apps.isNullOrEmpty()) Text("El televisor todavía no envió su lista de apps.")
         connected?.apps.orEmpty().chunked(COLUMNS).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { entry ->
-                    val known = tvApps.find { it.name.equals(entry.title, ignoreCase = true) && it.logo != null }
-                    val app = known ?: TvApp(entry.title, entry.id, entry.id, neutral, tint = ink)
+                    val known = tvApps.find { it.name.equals(entry.title, ignoreCase = true) }
+                    val app = known ?: TvApp(entry.title, entry.id, entry.id)
                     val onScreen = connected?.currentApp == entry.id
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         Tile(app, onScreen, enabled = true) { launch(entry.id) }
@@ -218,21 +213,21 @@ private fun Tile(app: TvApp, onScreen: Boolean, enabled: Boolean, open: () -> Un
     },
     enabled = enabled,
     shape = MaterialTheme.shapes.large,
-    color = app.brand,
+    color = MaterialTheme.colorScheme.secondaryContainer,
     border = BorderStroke(
         if (onScreen) 3.dp else 1.dp,
         if (onScreen) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outlineVariant,
     ),
 ) {
-    Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
-        if (app.logo != null) {
-            Icon(painterResource(app.logo), "Abrir ${app.name}", Modifier.size(app.logoSize.dp), app.tint)
+    Box(Modifier.fillMaxSize(), Alignment.Center) {
+        if (app.icon != null) {
+            Image(painterResource(app.icon), "Abrir ${app.name}", Modifier.fillMaxSize())
         } else {
             // The name under the tile already reads it out.
             Text(
                 app.name.take(12),
                 Modifier.clearAndSetSemantics {},
-                color = app.tint,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
             )

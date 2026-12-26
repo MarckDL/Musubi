@@ -4,6 +4,7 @@ import androidx.compose.animation.animateBounds
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -169,10 +170,8 @@ fun AppList(
 private fun AppIcon(app: TvApp, modifier: Modifier) = Surface(
     modifier = modifier.size(40.dp),
     shape = RoundedCornerShape(10.dp),
-    color = app.brand,
+    color = MaterialTheme.colorScheme.secondaryContainer,
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
 ) {
-    Box(contentAlignment = Alignment.Center) {
-        app.logo?.let { Icon(painterResource(it), null, Modifier.size((app.logoSize * 0.44f).dp), app.tint) }
-    }
+    app.icon?.let { Image(painterResource(it), null) }
 }

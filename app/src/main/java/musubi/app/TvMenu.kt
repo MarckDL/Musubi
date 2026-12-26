@@ -79,7 +79,12 @@ fun FloatingMenu(
 
 /** A floating card with a title, for longer content than a menu. */
 @Composable
-fun FloatingPanel(title: String, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) = FloatingMenu(close) {
+fun FloatingPanel(
+    title: String,
+    close: () -> Unit,
+    alignment: Alignment = Alignment.Center,
+    content: @Composable ColumnScope.() -> Unit,
+) = FloatingMenu(close, alignment) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

@@ -1,5 +1,8 @@
 package musubi.app
 
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import musubi.protocol.LinkState
 import musubi.protocol.TvEntry
 import org.json.JSONArray
@@ -10,6 +13,25 @@ internal const val BOOT_WAIT_MS = 60_000L
 internal const val SETTLE_MS = 3_000L
 /** From the infrared power-on until the TV listens to app buttons; a guess, to be tried on a TV. */
 internal const val IR_BOOT_MS = 12_000L
+
+/** How long an app has to stay on screen to count as opened, and how many times it is asked for. */
+private const val CONFIRM_MS = 5_000L
+internal const val OPEN_TRIES = 5
+
+/**
+ * For a TV that was just woken and says which app it shows (webOS): while booting it may ignore the
+ * request or cover the app with its own, so it is asked again until the app stays. False if it never did.
+ */
+internal suspend fun openUntilShown(link: StateFlow<LinkState>, app: String, launch: (String) -> Unit): Boolean {
+    repeat(OPEN_TRIES) {
+        link.first { it is LinkState.Connected && it.isOn }
+        delay(SETTLE_MS)
+        launch(app)
+        delay(CONFIRM_MS)
+        if ((link.value as? LinkState.Connected)?.currentApp == app) return true
+    }
+    return false
+}
 
 internal enum class Open { NOW, AFTER_POWER, AFTER_WAKE }
 

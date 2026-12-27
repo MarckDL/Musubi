@@ -251,7 +251,12 @@ class MainActivity : ComponentActivity() {
         // Settings switches TV with its own cards.
         if (tab != Tab.SETTINGS) TvPill(
             vm,
-            status(link),
+            // Off and unreachable look the same from here; for an LG that can be woken, off is the usual one.
+            if (link is LinkState.Waiting && vm.canWake && vm.current?.macs?.isNotEmpty() == true) {
+                "Apagado o fuera de la red. Toca encender o una app."
+            } else {
+                status(link)
+            },
             if (link is LinkState.Connected) Color(0xFF4CC38A) else MaterialTheme.colorScheme.tertiary,
         )
         if (tab != Tab.SETTINGS && (link is LinkState.Waiting || link is LinkState.Failed || link == LinkState.Stopped)) {

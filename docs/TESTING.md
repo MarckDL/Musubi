@@ -138,8 +138,11 @@ El 2026-12-25 el usuario probó la 0.9 con la Hisense y funciona bien (sin detal
 | Teclado: pulsaciones de teclas en Netflix u otra app con teclado propio | sin probar |
 | Teclado: escribir letra a letra en un campo de la tele | sin probar |
 | Entradas en tarjetas: elegir una | sin probar |
-| LG: íconos de las apps | sin probar |
+| LG: íconos de las apps | probado (2026-12-27, captura): se ven encendida; apagada se perdían |
 | LG: tocar una app apagada (Wake-on-LAN) | sin probar |
 | LG infrarrojos: mantener pulsada una app (encendido `20DF23DC`, espera 12 s) | sin probar |
 | LG: encender por Wi-Fi con la tele apagada (0.12) | falló: ni el botón ni tocar una app (reporte de un amigo, 2026-12-27) |
-| LG: encender por Wi-Fi (0.13) | sin probar |
+| LG: encender por Wi-Fi con el botón (0.13) | probado por un amigo del usuario (2026-12-27): enciende |
+| LG: tocar una app apagada enciende y la abre (0.13) | falló (2026-12-27) |
+| LG: lo mismo con reintentos hasta verla en pantalla (0.14) | sin probar |
+| LG: íconos visibles con la tele apagada (0.14) | sin probar |

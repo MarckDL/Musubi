@@ -48,6 +48,7 @@ import musubi.protocol.finishVoice
 import musubi.protocol.wakeOnLan
 import remote.Remotemessage.RemoteDirection
 import remote.Remotemessage.RemoteKeyCode
+import java.io.File
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.security.cert.CertificateFactory
@@ -463,7 +464,8 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
     private fun open(app: String) {
         opening?.cancel()
         val state = link.value
-        when (howToOpen(state, canWake)) {
+        val how = howToOpen(state, canWake)
+        when (how) {
             Open.NOW -> return controller.launchApp(app)
             Open.AFTER_POWER -> controller.sendKey(RemoteKeyCode.KEYCODE_POWER)
             Open.AFTER_WAKE -> if (!wake()) return
@@ -477,9 +479,14 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
                 if (error == null) error = "El televisor no respondió a tiempo. Vuelve a tocar la app cuando haya encendido."
                 return@launch
             }
-            // Right after waking the TV ignores what it is asked to open.
-            delay(SETTLE_MS)
-            controller.launchApp(app)
+            // Only an LG is woken, and it says what it shows, so the request can be checked.
+            if (how == Open.AFTER_WAKE) {
+                val shown = withTimeoutOrNull(BOOT_WAIT_MS) { openUntilShown(link, app, controller::launchApp) }
+                note(if (shown == true) "app abierta tras encender" else "la app no quedó abierta tras encender")
+            } else {
+                delay(SETTLE_MS)
+                controller.launchApp(app)
+            }
         }
     }
 
@@ -542,11 +549,16 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
 
     private val icons = mutableMapOf<String, ImageBitmap>()
 
-    /** The picture the LG TV has for one of its apps; kept while the app runs. */
-    suspend fun appIcon(app: TvEntry): ImageBitmap? = icons["${current?.id}${app.icon}"] ?: run {
-        val key = "${current?.id}${app.icon}"
-        val bytes = webOs.icon(app) ?: return null
-        withContext(Dispatchers.Default) { decodeIcon(bytes) }?.also { icons[key] = it }
+    /** The picture the LG TV has for one of its apps, saved on the phone so it shows while the TV is off. */
+    suspend fun appIcon(app: TvEntry): ImageBitmap? {
+        val key = "${current?.id}/${app.id}"
+        icons[key]?.let { return it }
+        val file = File(getApplication<Application>().cacheDir, "icon-" + Uri.encode(key))
+        val fresh = if (link.value is LinkState.Connected) webOs.icon(app) else null
+        val bytes = withContext(Dispatchers.IO) {
+            runCatching { fresh?.also(file::writeBytes) ?: file.takeIf { it.exists() }?.readBytes() }.getOrNull() ?: fresh
+        } ?: return null
+        return withContext(Dispatchers.Default) { decodeIcon(bytes) }?.also { icons[key] = it }
     }
 
     fun searchYouTube(query: String) =

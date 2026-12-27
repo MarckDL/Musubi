@@ -10,8 +10,8 @@ android {
         applicationId = "musubi.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
-        versionName = "0.13"
+        versionCode = 14
+        versionName = "0.14"
     }
     buildTypes {
         release {
@@ -33,6 +33,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     // Android ships org.json; plain JVM tests need their own copy.
     testImplementation("org.json:json:20240303")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
     implementation(project(":protocol"))
     implementation(platform("androidx.compose:compose-bom:2026.08.00"))
     implementation("androidx.compose.material3:material3")

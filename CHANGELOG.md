@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.14 (2026-12-27)
+
+- LG: al tocar una app con la tele apagada, se pide hasta que queda en pantalla (antes, una sola vez).
+- LG: los íconos de las apps se guardan en el celular y se ven con la tele apagada.
+- LG apagada: el aviso lo dice así y sugiere encender o tocar una app.
+
 ## 0.13 (2026-12-27)
 
 - LG: con la tele apagada no despertaba. La dirección de red se pide de dos maneras, la señal se repite (difusión y

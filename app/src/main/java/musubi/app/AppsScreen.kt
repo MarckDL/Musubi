@@ -211,7 +211,7 @@ fun TvApps(
                     val onScreen = connected != null && connected.currentApp == entry.id
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                         // Ours for the apps we know, the TV's own for the rest; the name while there is none.
-                        val own by produceState<ImageBitmap?>(null, entry.icon) {
+                        val own by produceState<ImageBitmap?>(null, entry.icon, connected != null) {
                             value = if (known == null) picture(entry) else null
                         }
                         Tile(app, onScreen, enabled = true, own, tvColor(entry.color)) {

@@ -141,3 +141,5 @@ El 2026-12-25 el usuario probó la 0.9 con la Hisense y funciona bien (sin detal
 | LG: íconos de las apps | sin probar |
 | LG: tocar una app apagada (Wake-on-LAN) | sin probar |
 | LG infrarrojos: mantener pulsada una app (encendido `20DF23DC`, espera 12 s) | sin probar |
+| LG: encender por Wi-Fi con la tele apagada (0.12) | falló: ni el botón ni tocar una app (reporte de un amigo, 2026-12-27) |
+| LG: encender por Wi-Fi (0.13) | sin probar |

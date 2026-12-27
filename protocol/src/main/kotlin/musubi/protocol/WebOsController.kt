@@ -204,6 +204,8 @@ class WebOsController(
             main.send(requestMessage("apps", "com.webos.applicationManager/listLaunchPoints"))
             main.send(requestMessage("inputs", "tv/getExternalInputList"))
             main.send(requestMessage("network", "com.webos.service.connectionmanager/getinfo"))
+            // A second source for the address that wakes it: some TVs do not answer the first.
+            main.send(requestMessage("software", "com.webos.service.update/getCurrentSWInformation"))
 
             sockets = main to second
             onConnected()
@@ -239,13 +241,19 @@ class WebOsController(
             "app" -> state.copy(currentApp = payload.optString("appId"))
             "apps" -> state.copy(apps = entries(payload.optJSONArray("launchPoints"), "title"))
             "inputs" -> state.copy(inputs = entries(payload.optJSONArray("devices"), "label"))
-            "network" -> state.copy(
-                macs = listOf("wiredInfo", "wifiInfo")
-                    .mapNotNull { payload.optJSONObject(it)?.optString("macAddress") }
-                    .filter { magicPacket(it) != null },
+            "network" -> state.withMacs(
+                listOf("wiredInfo", "wifiInfo").mapNotNull { payload.optJSONObject(it)?.optString("macAddress") },
             )
+            // Despite its name, webOS puts a network card address here.
+            "software" -> state.withMacs(listOf(payload.optString("device_id")))
             else -> state
         }
+    }
+
+    private fun LinkState.Connected.withMacs(found: List<String>): LinkState.Connected {
+        val all = (macs + found.filter { magicPacket(it) != null }).distinctBy { it.lowercase() }
+        log("direcciones para encender: ${all.size}")
+        return copy(macs = all)
     }
 
     private fun entries(array: JSONArray?, title: String) = (0 until (array?.length() ?: 0)).mapNotNull {

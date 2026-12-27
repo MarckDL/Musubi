@@ -68,6 +68,7 @@ private class FakeTv(
             "reply" -> say("response", id, """{"socketPath":"$pointerAddress"}""")
             "volume" -> say("response", id, """{"volumeStatus":{"volume":7,"maxVolume":100,"muteStatus":true}}""")
             "apps" -> say("response", id, """{"launchPoints":[{"id":"netflix","title":"Netflix"}]}""")
+            "software" -> say("response", id, """{"device_id":"02:00:00:00:00:02"}""")
             "inputs" -> say("error", id, error = "401 insufficient permissions")
             "network" -> say(
                 "response", id,
@@ -108,7 +109,7 @@ class WebOsTest {
         assertEquals(
             LinkState.Connected(
                 true, Volume(7, 100, true), vendor = "LG", apps = listOf(TvEntry("netflix", "Netflix")),
-                macs = listOf("02:00:00:00:00:01"),
+                macs = listOf("02:00:00:00:00:01", "02:00:00:00:00:02"),
             ),
             controller.state.value,
         )

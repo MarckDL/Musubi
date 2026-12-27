@@ -421,17 +421,35 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** An LG TV that is off does not listen, so power wakes its network card instead. */
-    val canWake get() = current?.macs?.isNotEmpty() == true && link.value !is LinkState.Connected
+    /** An LG TV that is off does not listen: it has to be woken some other way. */
+    val canWake get() = current?.kind == TvKind.WEBOS && link.value !is LinkState.Connected
 
-    private fun wake() {
-        val tv = current ?: return
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { runCatching { wakeOnLan(tv.macs, tv.host.orEmpty()) } }
-            note("encendido por red enviado")
-            // Starts the retries over while the TV boots.
-            if (current?.id == tv.id && !infrared && !adding) reconnect()
+    private var waking: Job? = null
+
+    /** Sends everything that may turn the LG TV on; false, saying why, when there is nothing to send. */
+    private fun wake(): Boolean {
+        val tv = current ?: return false
+        if (tv.macs.isEmpty() && !hasInfrared) {
+            error = "Todavía no sé cómo encender este televisor. Enciéndelo una vez con su control, con Musubi abierto."
+            return false
         }
+        // By infrared too where the phone can: LG's "power on" leaves a TV that is already on as it is.
+        if (hasInfrared) emit(irCommand(IrBrand.LG, LG_POWER_ON))
+        error = if (hasInfrared) "Encendiendo… apunta el celular a la tele." else "Encendiendo…"
+        waking?.cancel()
+        waking = viewModelScope.launch {
+            withContext(Dispatchers.IO) { runCatching { wakeOnLan(tv.macs, tv.host.orEmpty()) } }
+            note("encendido enviado: ${tv.macs.size} direcciones por red" + if (hasInfrared) " e infrarrojos" else "")
+            if (current?.id != tv.id || infrared || adding) return@launch
+            // Starts the retries over while the TV boots.
+            reconnect()
+            val on = withTimeoutOrNull(BOOT_WAIT_MS) { link.first { it is LinkState.Connected } }
+            if (current?.id != tv.id) return@launch
+            error = if (on != null) null else
+                "El televisor no encendió. Revisa que tenga activado «Encender por Wi-Fi»."
+            if (on == null) note("encendido: sin respuesta")
+        }
+        return true
     }
 
     fun launchApp(link: String) {
@@ -448,14 +466,15 @@ class RemoteViewModel(app: Application) : AndroidViewModel(app) {
         when (howToOpen(state, canWake)) {
             Open.NOW -> return controller.launchApp(app)
             Open.AFTER_POWER -> controller.sendKey(RemoteKeyCode.KEYCODE_POWER)
-            Open.AFTER_WAKE -> wake()
+            Open.AFTER_WAKE -> if (!wake()) return
         }
         val tv = current?.id
         opening = viewModelScope.launch {
             val on = withTimeoutOrNull(BOOT_WAIT_MS) { link.first { it is LinkState.Connected && it.isOn } }
             if (current?.id != tv) return@launch
             if (on == null) {
-                error = "El televisor no respondió a tiempo. Vuelve a tocar la app cuando haya encendido."
+                // Waking already says why; only standby is left to explain.
+                if (error == null) error = "El televisor no respondió a tiempo. Vuelve a tocar la app cuando haya encendido."
                 return@launch
             }
             // Right after waking the TV ignores what it is asked to open.

@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.13 (2026-12-27)
+
+- LG: con la tele apagada no despertaba. La dirección de red se pide de dos maneras, la señal se repite (difusión y
+  directa), se envía también por infrarrojos si el celular puede, y hay avisos cuando no se logra. «⋯» dice si el
+  encendido por red está listo. **Sin confirmar en una LG.**
+
 ## 0.12 (2026-12-26)
 
 - Volumen deslizable opcional (Ajustes → Volumen): se llena según el nivel, se ilumina al arrastrar y vibra en los topes.

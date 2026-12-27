@@ -120,6 +120,14 @@ fun TvOptionsSheet(vm: RemoteViewModel, tv: SavedTv, link: LinkState, copyLog: (
                     vm.disconnect()
                 }) { Text("Desconectar") }
             }
+            if (tv.kind == TvKind.WEBOS) {
+                Text(
+                    if (tv.macs.isNotEmpty()) "Encendido por red: listo."
+                    else "Encendido por red: la tele aún no dio su dirección.",
+                    Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
             if (tv.kind == TvKind.WEBOS) TextButton(copyLog) { Text("Copiar registro de conexión") }
         }
     }
